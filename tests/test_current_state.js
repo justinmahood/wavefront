@@ -51,6 +51,53 @@ test('one selection through playback, a partial interruption, music on a Space a
   assert.equal(state.describe('device:lamp').title, 'Off');
 });
 
+test('partial reachability follows individual status replies independently of playback and control', () => {
+  const state = browser.createCurrentState();
+  const data = snapshot(null, {...music, phase: 'playing'});
+  const [a, b, lamp] = data.live_displays;
+  Object.assign(a, {reachable: true, driver: 'custom'});
+  Object.assign(b, {reachable: false, driver: 'other', name: 'Lower lights'});
+  lamp.reachable = false;
+  state.receive(data);
+  const display = state.describe(tree);
+  assert.equal(display.playing, true);
+  assert.equal(display.title, 'Bass Pulse');
+  assert.equal(display.driver, 'Music Assistant');
+  assert.equal(display.problem, '1 device unresponsive');
+  assert.equal(display.unresponsive.join(), 'Lower lights');
+  assert.equal(state.describe(space).problem, '2 devices unresponsive');
+  assert.equal(state.describe(space).actions.length, 0);
+  assert.equal(state.describe(b.id).problem, 'Offline');
+  state.receive({type: 'live_display_update', display: {...b, reachable: true}});
+  assert.equal(state.describe(tree).problem, '');
+  assert.equal(state.describe(tree).unresponsive.length, 0);
+  assert.equal(state.describe(space).unresponsive.join(), 'lamp');
+  state.disconnect();
+  assert.equal(state.describe(space).playing, false);
+});
+
+test('partial status never hides waiting, missing, pending or failed outputs', () => {
+  const state = browser.createCurrentState();
+  for (const [run, playing] of [[wave, true], [{...wave, phase: 'waiting'}, false], [null, false]]) {
+    const data = snapshot(run);
+    const [a, b] = data.live_displays;
+    a.reachable = false;
+    b.reachable = true;
+    state.receive(data);
+    assert.equal(state.describe(tree).playing, playing);
+    assert.equal(state.describe(tree).actions.length, 0);
+    const change = fields => state.receive({type: 'live_display_update', display: {...b, ...fields}});
+    change({state_pending: true});
+    assert.equal(state.describe(tree).problem, 'Updating');
+    change({control: {...b.control, health: 'degraded'}});
+    assert.equal(state.describe(tree).problem, 'Delivery error');
+    change({reachable: false});
+    assert.equal(state.describe(tree).problem, 'Offline');
+    state.receive({...data, live_displays: data.live_displays.filter(row => row !== b)});
+    assert.equal(state.describe(tree).problem, 'Missing output');
+  }
+});
+
 test('a Space with separate plays and a display with shared playback both report the actual owner', () => {
   const state = browser.createCurrentState();
   state.receive(snapshot(wave));

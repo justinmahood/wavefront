@@ -19,8 +19,7 @@ function currentOutput(row) {
     ({solid: 'Solid color', color: 'Solid color', white: 'White', music: 'Music', mixed: 'Mixed output'}[row.mode] || 'On');
   const driver = frames ? (source.kind === 'ddp' ? 'DDP' : 'Art-Net') :
     input || (row.control?.execution === 'device_native' ? 'On device' : '');
-  const problem = row.state_pending ? 'Updating' : row.reachable === false ? 'Offline' :
-    row.control?.health === 'degraded' ? 'Delivery error' : '';
+  const problem = row.state_pending ? 'Updating' : row.control?.health === 'degraded' ? 'Delivery error' : '';
   return {row, title, driver, problem, source, session: source.session_id, off,
     owner: direct ? row.control?.owner_target_id || null : source.target_id};
 }
@@ -87,8 +86,22 @@ function createCurrentState() {
     const scopeChanged = pinned?.device_ids && (pinned.device_ids.length !== ids.length ||
       pinned.device_ids.some(key => !ids.includes(key)));
     const actual = scopeChanged ? pinned.device_ids.map(key => rows.get('device:' + key)?.name || key) : null;
-    const problem = actual ? 'Earlier layout' : !first || members.some(m => !m.row) ? 'Missing output' :
+    // Status replies and playback are independent. Keep partial reachability
+    // visible without granting any of the actions blocked by an offline member.
+    let problem = actual ? 'Earlier layout' : !first || members.some(m => !m.row) ? 'Missing output' :
       members.find(m => m.problem)?.problem || '';
+    const offline = members.filter(m => m.row?.reachable === false);
+    const unresponsive = [];
+    if (offline.length) {
+      const partial = offline.length < members.length;
+      for (const m of offline) m.problem ||= partial ? 'Unresponsive' : 'Offline';
+      if (!problem && partial) {
+        for (const m of offline) unresponsive.push(m.row.name || m.id);
+        problem = offline.length + (offline.length === 1 ? ' device' : ' devices') + ' unresponsive';
+      } else if (!problem) problem = 'Offline';
+    }
+    const playing = connected && !mixed && !actual && offline.length < members.length &&
+      members.every(m => !m.off && m.row?.control?.phase === 'playing');
     const owner = mixed ? null : first?.owner;
     const session = mixed ? null : first?.session;
     const record = space ? external.find(c => c.owner_target_id === id &&
@@ -106,7 +119,7 @@ function createCurrentState() {
     const playback = sessions.find(s => s.session_id === session && s.target_id === owner);
     const title = mixed ? 'Mixed output' : first?.title || 'Unavailable';
     return {id, name: target.name, space: !!space, target, members, mixed, title, owner, session,
-      driver: mixed ? '' : first?.driver, actions, interrupted, playback, problem, actual};
+      driver: mixed ? '' : first?.driver, actions, interrupted, playback, problem, unresponsive, playing, actual};
   }
 
   return {

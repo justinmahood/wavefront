@@ -101,7 +101,8 @@
       if (more) section.open = ids.includes(selected);
       for (const id of ids) {
         const v = state.describe(id);
-        const entry = row(v.name, joined(v.title, v.problem ||
+        const summary = v.playing && v.unresponsive.length ? 'Playing' : v.title;
+        const entry = row(v.name, joined(summary, v.problem ||
           (v.owner?.startsWith('space:') && v.owner !== id ? 'Space' : v.driver)), '', id, 'target');
         if (id === selected) entry.setAttribute('aria-current', 'true');
         entry.lastChild.className = 'dot ' + tone(v);
@@ -159,8 +160,8 @@
 
     const settings = get('settings');
     settings.replaceChildren();
-    function field(label, value) {
-      if (value != null && value !== '') settings.append(element('dt', label), element('dd', String(value)));
+    function field(label, value, cls) {
+      if (value != null && value !== '') settings.append(element('dt', label, cls), element('dd', String(value), cls));
     }
     const first = v.members[0]?.row;
     if (!v.mixed && first?.mode === 'color' && first.rgb) {
@@ -168,7 +169,8 @@
     }
     if (!v.mixed && first?.mode === 'white') field('Temperature', first.kelvin + ' K');
     if (v.playback?.inputs?.audio) field('Audio input', v.playback.inputs.audio);
-    if (v.problem) field('Status', v.problem);
+    if (v.unresponsive.length) field(v.problem, v.unresponsive.join(', '), 'warning');
+    else if (v.problem) field('Status', v.problem);
     if (v.actual) field('Running on', v.actual.join(', '));
     settings.hidden = !settings.childElementCount;
   }
@@ -227,9 +229,11 @@
     const count = v.target.count ?? v.members.reduce((n, m) => n + (m.row?.capabilities?.pixel_count || 0), 0);
     get('scope').textContent = joined(numberOf(v.members.length, 'output'), count && numberOf(count, 'light'));
     const owner = v.owner && v.owner !== selected && state.describe(v.owner);
-    const source = owner ? (v.driver || 'Playing') + ' in ' + owner.name :
-      v.mixed ? 'See individual outputs' : v.driver || (v.title === 'Off' ? 'No active effect' :
-        ['color', 'white'].includes(v.members[0]?.row?.mode) ? 'Steady' : 'Playing');
+    const activity = v.unresponsive.length && v.playing ? joined('Playing', v.driver) : v.driver;
+    const fallback = v.unresponsive.length && !v.playing ? '' : 'Playing';
+    const source = owner ? (activity || fallback || 'Controlled') + ' in ' + owner.name :
+      v.mixed ? 'See individual outputs' : activity || (v.title === 'Off' ? 'No active effect' :
+        ['color', 'white'].includes(v.members[0]?.row?.mode) ? 'Steady' : fallback);
     get('effect').textContent = v.title;
     get('source').textContent = source;
     get('source').className = tone(v);

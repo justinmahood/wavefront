@@ -2092,6 +2092,23 @@ function exerciseCurrent(initial, empty) {
       check(get('choose').textContent === 'MEGATREE');
       check(get('effect').textContent === 'Bass Pulse');
       check(get('owners').textContent.includes('lamp'));
+      const member = initial.live_displays[1];
+      const setReachable = reachable => socket.emit({type: 'live_display_update',
+        display: {...member, name: 'Pendant', reachable}});
+      const listing = id => get(id).querySelector('[data-target="display:tree"] small').textContent;
+      setReachable(false);
+      check(listing('sidebar') === 'Playing · 1 device unresponsive');
+      check(get('effect').textContent === 'Bass Pulse');
+      check(get('source').textContent === 'Playing · Music Assistant in Holiday lights');
+      check(get('settings').querySelector('dd.warning').textContent === 'Pendant');
+      check(get('members').children[1].textContent.includes('Unresponsive'));
+      check(!get('inspector').textContent.includes('Offline'));
+      get('choose').click();
+      check(listing('choices') === listing('sidebar'));
+      setReachable(true);
+      check(!get('settings').querySelector('.warning') && !listing('choices').includes('unresponsive'));
+      check(listing('sidebar').includes('Bass Pulse'));
+      get('close').click();
       get('owners').querySelector('button').click();
       check(get('choose').textContent === 'Holiday lights');
       check(get('members').children.length === 3);
@@ -2121,7 +2138,8 @@ function exerciseCurrent(initial, empty) {
 test('Control follows the owner and returns to the same display without writes', browser, async t => {
   const {snapshot, music} = require('./current_fixture');
   const assets = path.resolve(__dirname, '../apps/server/src/server/static');
-  const initial = snapshot(null, music);
+  const initial = snapshot(null, {...music, phase: 'playing'});
+  for (const row of initial.live_displays) row.reachable = true;
   const empty = {type: 'snapshot', light_targets: {primary: ['device:lamp'], spaces: []},
     live_displays: [snapshot().live_displays[2]]};
   const script = '(' + exerciseCurrent + ')(' + JSON.stringify(initial) + ',' + JSON.stringify(empty) + ')';

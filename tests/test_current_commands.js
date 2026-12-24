@@ -106,6 +106,23 @@ test('only the exact external owner can release, retaining its original guard', 
   assert.equal(observe(tree, {...wave, phase: 'partial'}, ddp).canWrite, false);
 });
 
+test('a partial status warning keeps playback commands guarded', () => {
+  const change = info => {
+    info.live_displays[0].reachable = false;
+    info.live_displays[1].reachable = true;
+  };
+  const direct = observe(tree, wave, null, {change});
+  const external = observe(space, null, {...music, phase: 'playing'}, {change});
+  for (const c of [direct, external]) {
+    assert.equal(c.view.problem, '1 device unresponsive');
+    assert.equal(c.canWrite, false);
+    assert.equal(c.available, false);
+    assert.throws(() => ui.controlRequest(c, {light: {on: false}}));
+  }
+  assert.throws(() => ui.controlRequest(external, {take: true}));
+  assert.throws(() => ui.controlRequest(direct, {stop: true}));
+});
+
 test('waiting sessions reserve the outputs through silence and cannot become manual edits', () => {
   const reserved = {...session(shared), state: 'waiting', audio_requirement: 'required', inputs: {audio: 'sendspin'}};
   const c = observe(space, null, null, {sessions: [reserved]});

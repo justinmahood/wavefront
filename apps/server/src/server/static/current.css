@@ -81,7 +81,7 @@ main {
 #effect { line-height:1.2; font-size:24px; letter-spacing:-.6px; margin-bottom:4px }
 #owners .row,#interruptions .row,#members .row,#settings { border-top:1px solid var(--line) }
 #owners .row>span:last-child { color:var(--accent); font-weight:600; flex:none }
-#interruptions .row>span:last-child { color:#f8c67b }
+#interruptions .row>span:last-child,#settings .warning { color:#f8c67b }
 dl { display:grid; grid-template-columns:auto 1fr; gap:18px; padding:20px 0 }
 dt { color:var(--muted) }
 dd { text-align:right; font-weight:550; overflow-wrap:anywhere }
