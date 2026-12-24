@@ -220,6 +220,80 @@ class TestHueFixtures(unittest.IsolatedAsyncioTestCase):
         self.bridge.start.assert_not_called()
         self.bridge.stop.assert_not_called()
 
+    async def test_ceiling_scan_drafts_in_saved_order_and_requires_explicit_save(self):
+        async with TestClient(TestServer(self.app())) as client:
+            catalog = await (await client.get("/api/displays")).json()
+            outputs = [d["outputs"][0] for d in reversed(catalog["devices"])]
+            display = dict(name="Ceiling", kind="cloud", outputs=outputs, points=[[-1, 0, .5], [1, 0, .5]])
+            saved = await (await client.post("/api/displays", json=dict(display, revision=catalog["revision"]))).json()
+            key = saved["display_id"]
+            revision = saved["revision"]
+            self.assertEqual([d["id"] for d in saved["items"] if d.get("ceiling_scan")], [key])
+            start = dict(type="start_ceiling_scan", display_id=key, revision=revision)
+            async with client.ws_connect("/ws/mapper") as ws:
+                async def receive(kind):
+                    async with asyncio.timeout(6):
+                        while True:
+                            msg = await ws.receive_json()
+                            if msg["type"] == kind:
+                                return msg
+                            self.assertNotEqual(msg["type"], "error", msg)
+
+                for invalid in [dict(revision=catalog["revision"]), dict(display_id=catalog["devices"][0]["id"]),
+                                dict(device_id="other")]:
+                    await ws.send_json({**start, **invalid})
+                    self.assertEqual((await ws.receive_json())["type"], "error")
+                self.bridge.start.assert_not_called()
+                await ws.send_json(start)
+                self.assertEqual((await receive("started"))["razer_count"], 2)
+                await receive("slot")
+                self.bridge.start.assert_called_once()
+                for burst in range(2):
+                    await ws.send_json(dict(type="keyframe", burst=burst, aspect=2, points=[
+                        dict(index=1, u=.5, v=.25), dict(index=0, u=-.5, v=.75)]))
+                    await receive("keyframe_ack")
+                preview = (await receive("preview_3d"))["map"]
+                await ws.send_json(dict(type="finish"))
+                draft = (await receive("draft"))["map"]
+            self.bridge.stop.assert_called_once()
+            self.assertEqual(draft["display_id"], key)
+            self.assertEqual(draft["revision"], revision)
+            self.assertEqual(draft["channels"], preview["channels"])
+            self.assertEqual((await (await client.get("/api/displays")).json())["revision"], revision)
+            points = [c["point"] for c in draft["channels"]]
+            self.assertEqual(points, [[-1, .5, .5], [1, -.5, .5]])
+            change = dict(display, points=points, revision=revision)
+            path = "/api/displays/" + key
+            response = await client.put(path, json=change)
+            self.assertEqual(response.status, 200, await response.text())
+            row = (await response.json())["displays"][0]
+            self.assertEqual((row["id"], row["outputs"], row["points"]), (key, outputs, points))
+            self.assertEqual((await client.put(path, json=change)).status, 409)
+
+    async def test_ceiling_cancel_and_concurrent_edit_restore_bulbs_without_overwriting_the_display(self):
+        app = self.app()
+        async with TestClient(TestServer(app)):
+            engine = app[KEY_RUNTIME]
+            catalog = await engine.display_catalog()
+            fields = dict(name="Test", kind="cloud", points=[[-1, 0, .5], [1, 0, .5]],
+                          outputs=[d["outputs"][0] for d in catalog["devices"]])
+            saved = await engine.save_display(fields, revision=catalog["revision"])
+            key, revision = saved["display_id"], saved["revision"]
+            async with engine.ceiling_scan(key, revision=revision) as scan:
+                self.assertEqual((await anext(scan.events()))["type"], "slot")
+                await scan.cancel()
+            self.bridge.stop.assert_called_once()
+            self.assertEqual((await engine.display_catalog())["revision"], revision)
+            async with engine.ceiling_scan(key, revision=revision) as scan:
+                self.assertEqual((await anext(scan.events()))["type"], "slot")
+                for i in range(2):
+                    scan.submit_keyframe([dict(index=0, u=.5, v=.2), dict(index=1, u=-.5, v=.8)], burst=i)
+                changed = await engine.save_display(dict(fields, name="New"), revision=revision, display_id=key)
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    await scan.finish()
+            self.assertEqual(self.bridge.stop.call_count, 2)
+            self.assertEqual((await engine.display_catalog())["revision"], changed["revision"])
+
     async def test_two_point_displays_share_one_sendspin_connection(self):
         app = self.app()
         async with TestClient(TestServer(app)):

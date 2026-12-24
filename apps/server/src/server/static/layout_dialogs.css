@@ -15,7 +15,7 @@
 #positionEditor #positionIdentifyHint { text-align: left; margin: 0 0 12px; min-height: 2.9em }
 #positionPlan { padding: 0 16px }
 #positionPlan small { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase }
-#positionFloor {
+#positionFloor, #ceilingFloor {
   position: relative; touch-action: none; cursor: crosshair; user-select: none; aspect-ratio: 1;
   width: min(100%, 32dvh, 310px); margin: 12px auto; border: 1px solid #ffffff25; border-radius: 5px;
   background: linear-gradient(90deg,#ffffff10 1px, transparent 1px) center / 25% 100%,
@@ -43,6 +43,11 @@
   border-radius: 12px; background: #373750; border: 1px solid #8484ae; color: #fff;
   font-weight: 600; font-size: .67rem; pointer-events: none;
 }
+#ceilingPlan { text-align: center; padding: 0 16px }
+#ceilingFloor, #ceilingFloor .position-dot { cursor: default }
+#ceilingLabels { text-align: left; columns: 2; font-size: .85rem; overflow-wrap: anywhere }
+#ceilingResult button { flex: 1; min-height: 44px }
+#ceilingDone { background: var(--accent); color: #19142d }
 /* Guided area scan */
 #scanPanel:not([hidden]) ~ :is(#positionEditor, #surveyPanel, #manual) { display: none }
 #scanTools { margin-bottom: 12px }

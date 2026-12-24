@@ -5,7 +5,7 @@ import itertools
 import math
 import unittest
 
-from wavefront.effects.fixtures import solve_fixture_keyframes
+from wavefront.effects.fixtures import solve_ceiling, solve_fixture_keyframes
 from wavefront.effects.reconstruction import image_observations, reconstruct
 
 
@@ -27,6 +27,33 @@ def camera_walk(points=FIXTURES, angles=range(-60, 61, 15), aspect=4 / 3):
                              v=.5 + scale * (z - .85) / 2, conf=1.0))
         frames.append(dict(burst=i, aspect=aspect, points=view))
     return frames
+
+
+class TestCeilingPlane(unittest.TestCase):
+    def setUp(self):
+        self.frames = [
+            dict(aspect=.5, burst=b, points=[dict(index=i, u=x, v=y, conf=1)
+                for i, (x, y) in enumerate([(-.6, .2), (.6, .2), (-.6, .8), (.6, .8)])])
+            for b in range(2)
+        ]
+
+    def test_portrait_aspect_front_and_order(self):
+        self.frames[1]["points"].reverse()
+        self.assertEqual([c["point"] for c in solve_ceiling(self.frames, 4)["channels"]],
+                         [[-.5, -1, .5], [.5, -1, .5], [-.5, 1, .5], [.5, 1, .5]])
+
+    def test_reject_incomplete_ambiguous_or_moving_lights(self):
+        with self.assertRaisesRegex(ValueError, "two patterns"):
+            solve_ceiling(self.frames[:1], 4)
+        for update in [dict(index=2), dict(v=1.1), dict(conf=.8), dict(u=.1)]:
+            frames = copy.deepcopy(self.frames)
+            frames[0]["points"][0].update(update)
+            with self.subTest(update=update), self.assertRaises(ValueError):
+                solve_ceiling(frames, 4)
+        for frame in self.frames:
+            frame["points"][0]["u"] = .6
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            solve_ceiling(self.frames, 4)
 
 
 class TestFixtureSurvey(unittest.TestCase):

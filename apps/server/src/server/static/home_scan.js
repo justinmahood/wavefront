@@ -15,14 +15,14 @@ function createFixtureCapture(editor, showDraft) {
     camera = null;
     video.srcObject = null;
     panel.hidden = true;
-    el('Tools').hidden = !target || target.space;
+    el('Tools').hidden = !target || !!target.review;
     el('Feed').hidden = true;
     finishing = false;
   }
 
   function cancel(message = '') {
     release();
-    if (target?.space) return target.cancel(message);
+    if (target?.cancel) return target.cancel(message);
     result.textContent = message;
     if (target) el('Open').focus();
   }
@@ -39,7 +39,10 @@ function createFixtureCapture(editor, showDraft) {
     const token = ++generation;
     const overlay = el('Overlay');
     overlay.getContext('2d').clearRect(0, 0, overlay.width, overlay.height);
-    el('Instructions').textContent = target.space ?
+    el('Start').textContent = target.ceiling ? 'Scan plane' : 'Start light scan';
+    el('Instructions').textContent = target.ceiling ?
+      'Point the rear camera straight up. Keep all ' + target.razer_count +
+      ' lights in view and hold still. The map saves automatically when every light is confirmed.' : target.space ?
       'All displays will flash together. Keep them in frame and move slowly sideways with the phone level.' : areaInstructions;
     el('Finish').textContent = target.space ? 'Review placements' : 'Review positions';
     panel.hidden = false;
@@ -82,7 +85,7 @@ function createFixtureCapture(editor, showDraft) {
     const token = generation;
     let message = 'Scan disconnected. Check the lights and try again.';
     el('Help').hidden = el('Start').hidden = true;
-    el('Finish').hidden = false;
+    el('Finish').hidden = !!target.ceiling;
     mapper = createLiveVideoMapper({
       video, liveCanvas: el('Overlay'), getTarget: () => target,
       relWsUrl(path) {
@@ -95,10 +98,14 @@ function createFixtureCapture(editor, showDraft) {
         if (info.phase === 'error') {
           message = info.label;
           if (finishing && target.space) target.offerReplay();
-          else el('Replay').hidden = !finishing;
+          else el('Replay').hidden = !!target.ceiling || !finishing;
         }
         if (finishing) return;
         el('Progress').textContent = info.label;
+        if (target.ceiling) {
+          if (info.ready) finish();
+          return;
+        }
         const views = info.keyframes || 0;
         const hint = info.ready ? 'Review now or capture more angles' : 'Move slowly and keep the phone level';
         el('Detail').textContent = views ? views + (views === 1 ? ' view' : ' views') + ' · ' + hint : '';
@@ -109,7 +116,7 @@ function createFixtureCapture(editor, showDraft) {
       },
       onDraft(map) {
         if (token !== generation) return;
-        if (target.space) {
+        if (target.review) {
           mapper = null;
           release();
           target.review(map);
@@ -129,16 +136,21 @@ function createFixtureCapture(editor, showDraft) {
     });
     try { mapper.start(); } catch { cancel('Cannot connect to the engine. Reopen the layout and try again.'); }
   };
-  el('Finish').onclick = () => {
+  el('Finish').onclick = finish;
+  function finish() {
     if (!mapper || finishing) return;
     finishing = el('Finish').disabled = true;
-    el('Progress').textContent = 'Releasing lights and checking depth…';
+    el('Progress').textContent = target.ceiling ? 'Finishing ceiling map…' : 'Releasing lights and checking depth…';
     el('Detail').textContent = '';
     mapper.finish();
-  };
+  }
 
   return {
     get active() { return !panel.hidden; },
+    openCeiling(options) {
+      target = { ...options, ceiling: true };
+      openCamera();
+    },
     openSpace(options) {
       target = { ...options, space: true };
       openCamera();

@@ -11,7 +11,8 @@ function createHomeLayout(api, saved, configure) {
   let device, base, revision = null, identifying = false, loading = false, generation = 0;
   const manual = document.getElementById('manual');
   const capture = createFixtureCapture(editor, () => { expand(); view(true); });
-  let returnTo;
+  let returnTo, savingCeiling = false;
+  const ceiling = document.getElementById('ceilingResult');
   const survey = createSpaceSurvey({ api, capture, saved, close, configure });
 
   function expand() {
@@ -75,16 +76,96 @@ function createHomeLayout(api, saved, configure) {
   }
 
   function close() {
-    if (identifying || editor.saving || survey.saving) return;
+    if (identifying || editor.saving || survey.saving || savingCeiling) return;
     if (survey.dirty && !window.confirm('Discard these proposed placements?')) return;
     if (editor.dirty && !window.confirm('Discard unsaved light positions?')) return;
     ++generation;
     capture.clear();
     survey.clear();
+    if (ceiling) ceiling.hidden = true;
     manual.hidden = true;
     device = returnTo = revision = null;
     editor.select(null);
     dialog.close();
+  }
+
+  function openCeiling(row, catalog) {
+    if (dialog.open) return;
+    const { id, name, kind, outputs, points } = row;
+    const get = key => document.getElementById('ceiling' + key);
+    const names = new Map(catalog.devices.map(d => [d.outputs[0], d.name]));
+    const status = get('Status'), undo = get('Undo'), retry = get('Retry');
+    document.getElementById('layoutTitle').textContent = name + ' · Plane';
+    el('Count').hidden = el('Loading').hidden = true;
+    get('Plan').hidden = undo.hidden = true;
+    get('Done').onclick = close;
+    let version = catalog.revision;
+
+    async function save(next, restoring = false) {
+      if (savingCeiling) return;
+      ceiling.hidden = false;
+      savingCeiling = ceiling.inert = el('Close').disabled = true;
+      status.textContent = restoring ? 'Restoring previous map…' : 'Saving ceiling map…';
+      try {
+        const result = await api('displays/' + encodeURIComponent(id),
+          {revision: version, name, kind, outputs, points: next}, 'PUT');
+        version = result.revision;
+      } catch (error) {
+        status.textContent = error.message;
+        if ([404, 409].includes(error.status)) retry.hidden = undo.hidden = true;
+        return;
+      } finally {
+        savingCeiling = ceiling.inert = el('Close').disabled = false;
+      }
+      saved();
+      if (restoring) return close();
+      status.textContent = 'Saved all ' + next.length + ' lights.';
+      get('Floor').replaceChildren();
+      get('Labels').replaceChildren();
+      next.forEach(([x, y], i) => {
+        const dot = document.createElement('span');
+        dot.className = 'position-dot';
+        dot.style.left = (x + 1) * 50 + '%';
+        dot.style.top = (y + 1) * 50 + '%';
+        dot.textContent = i + 1;
+        get('Floor').append(dot);
+        const label = document.createElement('li');
+        label.textContent = names.get(outputs[i]);
+        get('Labels').append(label);
+      });
+      get('Plan').hidden = undo.hidden = false;
+      retry.hidden = true;
+      dialog.scrollTop = 0;
+      get('Done').focus({preventScroll: true});
+    }
+
+    function scan() {
+      ceiling.hidden = true;
+      retry.hidden = false;
+      capture.openCeiling({
+        id, name, revision: version, razer_count: outputs.length,
+        cancel(message) {
+          if (!message) return close();
+          ceiling.hidden = false;
+          status.textContent = message;
+          retry.focus();
+        },
+        review(map) {
+          if (map.display_id !== id || map.revision !== version || map.channels?.length !== outputs.length ||
+              !map.channels.every((c, i) => c.index === i && c.point?.length === 3 && c.point.every(Number.isFinite))) {
+            this.cancel('Incomplete scan. The previous map is unchanged.');
+            return;
+          }
+          save(map.channels.map(c => c.point));
+        },
+      });
+    }
+
+    undo.onclick = () => save(points, true);
+    retry.onclick = scan;
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    scan();
   }
 
   function open(spaceInfo) {
@@ -105,7 +186,7 @@ function createHomeLayout(api, saved, configure) {
   el('Close').onclick = close;
   dialog.oncancel = event => { event.preventDefault(); close(); };
   window.addEventListener('beforeunload', event => {
-    if (!editor.dirty && !editor.saving && !identifying && !capture.active && !survey.dirty && !survey.saving) return;
+    if (!editor.dirty && !editor.saving && !identifying && !capture.active && !survey.dirty && !survey.saving && !savingCeiling) return;
     event.preventDefault();
     event.returnValue = true;
   });
@@ -132,6 +213,7 @@ function createHomeLayout(api, saved, configure) {
   };
 
   return {
+    openCeiling,
     openSpace: open,
     openDevice(current, next) {
       device = current;

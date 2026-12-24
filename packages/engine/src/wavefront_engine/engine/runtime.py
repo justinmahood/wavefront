@@ -41,7 +41,7 @@ from .registration import copy_config, validate_device_metadata
 from .runtime_config import RuntimeConfig
 from .spaces import WAVE, DisplaySelection, PlaybackPlan, SpacePlan, SpaceStore
 from .speech import SpeechActivation
-from .survey import SpaceSurvey, read_survey
+from .survey import CeilingScan, SpaceSurvey, read_survey
 from .target_audio import MusicTargets, TargetAudioInput
 
 _T = TypeVar("_T")
@@ -908,6 +908,15 @@ class EngineRuntime:
                 await scan.cancel()
             finally:
                 self._scans.discard(scan)
+
+    @asynccontextmanager
+    async def ceiling_scan(
+        self, display_id: str, *, revision: str, slot_ms: float = 185,
+    ) -> AsyncIterator[CeilingScan]:
+        """Draft a horizontal layout for a saved group of individual point lights."""
+        scan = await CeilingScan.open(self, display_id, revision, slot_ms)
+        async with self._track_scan(scan):
+            yield scan
 
     @asynccontextmanager
     async def space_scan(

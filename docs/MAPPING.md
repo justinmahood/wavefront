@@ -9,7 +9,7 @@ Start with the default layout. In **Library**, preview **Wave** or **Rings**. If
 | A strip or lights on a flat surface | [Choose the camera geometry](#choose-the-camera-geometry) | One map for the selected device or assembly |
 | LEDs on one tree | [Map a tree](#map-a-tree) | A map for the strand or the exact combination of strands |
 | Channels on one editable device | [Place by hand](#place-individual-lights) or [scan an area](#scan-an-area-with-your-phone) | Positions relative to that device |
-| Bulbs combined into a fixed display | [Edit the display](USER_GUIDE.md#choose-individual-pixels-or-make-a-fixed-copy) | Independent points in that layout |
+| Bulbs combined into a fixed display | [Scan ceiling lights](#scan-ceiling-lights) or [edit the display](USER_GUIDE.md#choose-individual-pixels-or-make-a-fixed-copy) | Independent points in that layout |
 | Distances between a tree and lamps | [Scan the space](#scan-displays-together) or [arrange it by hand](USER_GUIDE.md#arrange-a-space) | Positions and sizes in meters for that space only |
 
 **Before scanning**, pause playback and stop external senders. Scans flash the lights in patterns. Choose a time when that won't disturb anyone. Open the Web UI over HTTPS on your phone and grant camera access. The browser decodes the video locally and sends light observations to the engine. Virtual lights have no physical signals for the camera to see.
@@ -65,6 +65,16 @@ Open **Advanced Settings & Classic Tripod Mode → Start Tripod Camera**. Start 
 - **Download last scan** saves decoded observations and wiring for [offline replay](../CONTRIBUTING.md#replay-a-live-scan). Each strand or tree keeps one finished live scan with at least two usable views, even when the solver rejected it. Download it before finishing another scan. Cancelling keeps the previous scan. Older maps may contain only coordinates.
 - **Clear Captures** clears tripod observations. **Revert to Cone Spiral** or **Restore driver layout** removes the saved map and last live scan. Export both first if you want to keep them.
 
+## Scan ceiling lights
+
+For [Hue lights](HUE.md#choose-individual-lights) at the same height, [combine the bulbs into one display](USER_GUIDE.md#build-a-display). An existing group works as it is. Pause playback and open Wavefront over HTTPS on your phone.
+
+1. In **Maps & devices → Displays**, tap **Map** next to the group. Plane is selected for you.
+2. Point the rear camera straight up. Fit every light in the frame, tap **Scan plane** and hold still. The bulbs flash in two or more patterns.
+3. Wavefront stops automatically and shows the saved top view. The top of the camera image becomes the front of the map. **Undo** restores the previous layout while the result is open.
+
+The scan needs at least two individually controlled point lights. It estimates relative spacing from one camera angle, so tilting the phone distorts the map. It cannot measure ceiling height. If the scanner loses a light or the phone moves, it waits for two consistent readings of every light. Cancelling or timing out leaves the map unchanged. For lights that do not fit in one view, use [Edit](USER_GUIDE.md#choose-individual-pixels-or-make-a-fixed-copy).
+
 ## Place individual lights
 
 In **Maps & devices → Devices**, choose **Map** beside a device with editable outputs, such as a single [Hue light](HUE.md). If offered a phone scan, choose **Adjust by hand**. To move a lamp relative to a tree, change the lamp's [position in the space](USER_GUIDE.md#arrange-a-space). A single point sits exactly at its space position.
@@ -80,7 +90,7 @@ If another editor saved first, discard your draft to reload the layout. If the s
 
 ## Scan an area with your phone
 
-This option appears for a single editable area device with 8–128 channels. Each channel is one point, even if it lights a whole strip. A collection of individually registered Hue bulbs uses the [display editor](USER_GUIDE.md#choose-individual-pixels-or-make-a-fixed-copy) or a [space](#scan-displays-together).
+This option appears for a single editable area device with 8–128 channels. Each channel is one point, even if it lights a whole strip. For a group of Hue bulbs, [scan a ceiling](#scan-ceiling-lights), use the [display editor](USER_GUIDE.md#choose-individual-pixels-or-make-a-fixed-copy) or a [space](#scan-displays-together).
 
 1. Finish or discard any manual edits. In **Maps & devices → Devices**, choose **Map → Scan with phone**. Frame at least eight distinct lights at different heights and depths. Opening the camera leaves the lights alone.
 2. Tap **Start light scan**. The area flashes red, green and blue for up to two minutes. Hold still for the first pattern, then walk slowly sideways with the phone level. Keep most lights in frame from multiple angles. Turning in place gives little depth information.

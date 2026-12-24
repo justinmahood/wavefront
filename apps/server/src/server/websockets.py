@@ -228,11 +228,17 @@ def attach_websockets(app: web.Application, runtime: EngineRuntime, bridges: Bri
                         continue
                     operation = payload.get("type")
                     try:
-                        if operation in ("start", "start_fixtures", "start_space_scan"):
+                        if operation in ("start", "start_fixtures", "start_space_scan", "start_ceiling_scan"):
                             await current.aclose()
                             scan = None
                             slot_ms = payload.get("slot_ms", 185)
-                            if operation == "start_space_scan":
+                            if operation == "start_ceiling_scan":
+                                if _unknown_target_field(payload) or "device_id" in payload:
+                                    raise ValueError("Choose one saved display")
+                                context = runtime.ceiling_scan(
+                                    payload.get("display_id"), revision=payload.get("revision"), slot_ms=slot_ms,
+                                )
+                            elif operation == "start_space_scan":
                                 context = runtime.space_scan(
                                     payload.get("space_id"), revision=payload.get("revision"),
                                     reference=payload.get("reference"), height_m=payload.get("height_m"), slot_ms=slot_ms,

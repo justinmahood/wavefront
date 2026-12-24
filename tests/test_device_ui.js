@@ -2312,6 +2312,98 @@ test('Maps & devices edits single-device displays across drivers without changin
     ['/?tab=maps&target=device%3Apanel', ...Object.values(paths)], '/ingress/key');
 });
 
+function exerciseCeilingScan() {
+  const devices = ['north', 'south'].map(id => ({id, name: id, display_type: 'point', mode: 'off',
+    driver: 'hue_light', capabilities: {pixel_count: 1}, outputs: [id]}));
+  const ceiling = {id: 'display:lamps', primary: true, source: 'saved', ceiling_scan: true, kind: 'cloud',
+    name: 'Kitchen', count: 2, device_ids: ['south', 'north'], outputs: ['south', 'north'],
+    points: [[-1, 0, .5], [1, 0, .5]]};
+  const other = {...ceiling, ceiling_scan: false, id: 'display:copy', name: 'Copy'};
+  const fallback = window.fetch, actions = [], writes = [];
+  window.fetch = async (url, options = {}) => {
+    const reply = data => ({ok: true, json: async () => data});
+    if (url.endsWith('/api/spaces')) return reply({spaces: [], displays: [ceiling, other]});
+    if (url.endsWith('/api/devices')) return reply({devices});
+    if (url.endsWith('/api/displays')) return reply({revision: 'original', items: [ceiling], displays: [ceiling], devices});
+    if (options.method === 'PUT') {
+      writes.push({url, ...JSON.parse(options.body)});
+      return reply({revision: 'updated'});
+    }
+    return fallback(url, options);
+  };
+  const el = id => document.getElementById(id);
+  const tick = () => new Promise(resolve => setTimeout(resolve, 35));
+  addEventListener('load', async () => {
+    try {
+      socket.emit({type: 'snapshot', live_displays: devices.map(asDisplay),
+        light_targets: {primary: ['device:north'], spaces: []}});
+      await tick();
+      let mapper, stopped = 0;
+      const Engine = window.WebSocket;
+      window.WebSocket = class {
+        constructor(url) {
+          if (!url.endsWith('/ingress/key/ws/mapper')) return new Engine();
+          mapper = this;
+          this.readyState = 1;
+        }
+        send(raw) { actions.push(JSON.parse(raw)); }
+        close() { this.readyState = 3; }
+        emit(data) { this.onmessage({data: JSON.stringify(data)}); }
+      };
+      const track = {stop() { stopped++; }};
+      Object.defineProperty(navigator, 'mediaDevices', {value: {
+        getUserMedia: async () => ({getTracks: () => [track], getVideoTracks: () => [track]}),
+      }});
+      Object.defineProperty(el('scanVideo'), 'srcObject', {value: null, writable: true});
+      el('scanVideo').play = async () => {};
+      const map = name => document.querySelector('[aria-label="Map · ' + name + '"]');
+      if (map('Copy')) throw Error('Offered a scan on an ineligible layout');
+      map('Kitchen').click();
+      await tick();
+      if (mapper || el('scanStart').disabled || el('scanPanel').hidden || !el('scanStart').textContent.includes('plane'))
+        throw Error('Missing camera preview or unsolicited flash');
+      el('scanStart').click();
+      mapper.onopen();
+      if (actions[0].type !== 'start_ceiling_scan' || actions[0].display_id !== ceiling.id ||
+          actions[0].revision !== 'original' || !el('scanFinish').hidden) throw Error('Wrong scan target');
+      mapper.emit({type: 'preview_status', message: 'Hold still'});
+      if (actions.length !== 1 || writes.length) throw Error('Saved an incomplete scan');
+      mapper.emit({type: 'preview_3d', map: {stats: {measured: 2}}});
+      if (actions.length !== 2 || actions[1].type !== 'finish') throw Error('Did not finish automatically');
+      const points = [[.4, -1, .5], [-.4, 1, .5]];
+      mapper.emit({type: 'draft', map: {revision: 'original', display_id: ceiling.id,
+        channels: points.map((point, index) => ({index, point}))}});
+      await tick();
+      const put = writes[0];
+      if (stopped !== 1 || writes.length !== 1 || !put.url.endsWith('/api/displays/display%3Alamps') ||
+          put.revision !== 'original' || put.outputs.join() !== 'south,north' || put.points.flat().join() !== points.flat().join() ||
+          el('ceilingResult').hidden || el('ceilingFloor').children.length !== 2 ||
+          el('ceilingLabels').firstChild.textContent !== 'south') throw Error('Wrong automatic map or output order');
+      el('ceilingUndo').click();
+      await tick();
+      if (writes[1]?.revision !== 'updated' || writes[1].points.flat().join() !== ceiling.points.flat().join() ||
+          el('layoutDialog').open) throw Error('Undo failed');
+      map('Kitchen').click();
+      await tick();
+      el('scanStart').click();
+      mapper.onopen();
+      el('scanCancel').click();
+      if (actions.at(-1).type !== 'cancel' || stopped !== 2 || writes.length !== 2 || el('layoutDialog').open)
+        throw Error('Cancel failed');
+      document.body.dataset.result = 'pass';
+    } catch (error) {
+      document.body.dataset.result = String(error);
+    }
+  });
+}
+
+test('Hue ceiling plane automatically saves the scanned display, supports undo and cancels cleanly', browser, async t => {
+  const assets = path.resolve(__dirname, '../apps/server/src/server/static');
+  const script = '(' + installTransport + ')(false);(' + exerciseCeilingScan + ')()';
+  const page = fs.readFileSync(path.join(assets, 'current.html'), 'utf8').replace('<head>', '<head><script>' + script + '</script>');
+  await runBrowserPages(t, {'/': page}, ['/?tab=maps&target=device%3Anorth'], '/ingress/key', '390,844');
+});
+
 function designerTransport() {
   const Engine = window.WebSocket;
   window.framesSent = [];

@@ -10,6 +10,7 @@ from threading import Lock
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+from ..effects.fixtures import MAX_FIXTURES
 from ..rendering import PALETTES, Frame, Point3D, RGB
 from ..rendering.audio import RenderTuning, SpatialMusicRenderer
 from .animations import FIXED_COLORS, STREAM_NAMES, WAVE, Animation, EffectStyle, target_tuning
@@ -147,6 +148,7 @@ def _items(devices: list[dict], displays: list[dict]) -> list[dict]:
     devices, displays = _routing_sources(devices, displays)
     sizes = {d["device_id"]: len(d["points"]) for d in devices}
     bindings = {output: d["device_id"] for d in devices for output in d["outputs"]}
+    singles = {d["device_id"] for d in devices if d["kind"] == "point" and sizes[d["device_id"]] == 1}
     assembled_outputs = {frozenset(d["outputs"]) for d in displays if "assembly" in d}
     covered: set[str] = set()
     owners: dict[str, list[str]] = {}
@@ -174,6 +176,9 @@ def _items(devices: list[dict], displays: list[dict]) -> list[dict]:
                       "count": len(row["points"]), "automatic": source != "saved",
                       "device_ids": list(counts), "missing": missing, "complete": complete,
                       "primary": source != "saved" or frozenset(row["outputs"]) not in assembled_outputs})
+        if (source == "saved" and complete and 2 <= len(counts) <= MAX_FIXTURES
+                and len(counts) == len(row["points"]) and singles.issuperset(counts)):
+            items[-1]["ceiling_scan"] = True
         if "assembly" in row:
             a = row["assembly"]
             items[-1].update(
