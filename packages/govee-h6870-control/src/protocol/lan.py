@@ -16,6 +16,7 @@ from pathlib import Path
 import socket
 import struct
 import time
+import threading
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
@@ -26,6 +27,10 @@ MULTICAST_GROUP = "239.255.255.250"
 SCAN_PORT = 4001
 LISTEN_PORT = 4002
 CONTROL_PORT = 4003
+
+# Held only during a UDP request/reply. In particular, a driver can confirm
+# disarm while holding its write lock without waiting on engine state locks.
+_port_lock = threading.Lock()
 
 
 @dataclass
@@ -115,6 +120,11 @@ def primary_lan_ip() -> str | None:
 
 def discover(timeout: float = 3.0, retries: int = 2) -> list[GoveeDevice]:
     """Broadcast Govee LAN discovery scan on UDP 4001 and collect replies on UDP 4002."""
+    with _port_lock:
+        return _scan(timeout, retries)
+
+
+def _scan(timeout: float, retries: int) -> list[GoveeDevice]:
     listen_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     listen_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
@@ -201,6 +211,7 @@ class GoveeLanClient:
     def __init__(self, ip: str, port: int = CONTROL_PORT) -> None:
         self.ip = ip
         self.port = port
+        self.model_conflict = False
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 
     def close(self) -> None:
@@ -213,6 +224,8 @@ class GoveeLanClient:
         self.close()
 
     def send_raw(self, payload: dict, null_terminate: bool = False) -> bytes:
+        if self.model_conflict:
+            raise OSError(f"Conflicting Govee model at {self.ip}. Check the driver and rescan.")
         raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
         if null_terminate:
             raw += b"\x00"
@@ -221,6 +234,26 @@ class GoveeLanClient:
 
     def get_status(self, timeout: float = 2.0) -> dict | None:
         """Send devStatus to UDP 4003 and listen for reply on UDP 4002."""
+        with _port_lock:
+            return self._query("devStatus", timeout)
+
+    def get_razer_status(self, timeout: float = 0.3) -> bool | None:
+        """Read the H6176 B2 flag. A stale devStatus cannot confirm disarm."""
+        with _port_lock:
+            data = self._query("status", timeout)
+        if not isinstance(data, dict) or not isinstance(data.get("pt"), str):
+            return None
+        try:
+            packet = base64.b64decode(data["pt"], validate=True)
+        except ValueError:
+            return None
+        if packet == bytes.fromhex("bb0001b20008"):
+            return False
+        if packet == bytes.fromhex("bb0001b20109"):
+            return True
+        return None
+
+    def _query(self, command: str, timeout: float) -> dict | None:
         listen_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
         listen_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
@@ -230,7 +263,7 @@ class GoveeLanClient:
         try:
             listen_sock.bind(("", LISTEN_PORT))
             listen_sock.settimeout(timeout)
-            self.send_raw({"msg": {"cmd": "devStatus", "data": {}}})
+            self.send_raw({"msg": {"cmd": command, "data": {}}})
             deadline = time.monotonic() + timeout
             while time.monotonic() < deadline:
                 try:
@@ -244,7 +277,7 @@ class GoveeLanClient:
                 except json.JSONDecodeError:
                     continue
                 msg = parsed.get("msg") if isinstance(parsed, dict) else None
-                if isinstance(msg, dict) and msg.get("cmd") == "devStatus":
+                if isinstance(msg, dict) and msg.get("cmd") == command:
                     return msg.get("data", {})
         finally:
             listen_sock.close()
@@ -338,10 +371,8 @@ def resolve_device_ip(
         return env_val
     found = discover(timeout=timeout)
     for dev in found:
-        if dev.sku.upper().startswith("H687"):
+        if isinstance(dev.sku, str) and dev.sku.upper().startswith("H687"):
             return dev.ip
-    if found:
-        return found[0].ip
     raise RuntimeError(
         f"No Govee H6870 found on LAN. Pass --ip <DEVICE_IP> or set {env_var} in your environment or .env file."
     )

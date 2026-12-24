@@ -18,7 +18,7 @@ from ..effects.beacons import RedBlueCodebook
 from ..effects.fixtures import MAX_FIXTURES, MIN_FIXTURES, solve_fixture_keyframes
 from ..effects.mapper_sfm import CameraPathError, solve_sfm_keyframes
 from ..rendering import RGB
-from .camera_map import encode_layouts, replay_path
+from .camera_map import check_roll_coverage, encode_layouts, replay_path
 from .config import atomic_write_text
 from .device_manager import ManagedDevice
 from .display_runtime import ManagedDisplay
@@ -420,6 +420,7 @@ class LiveCalibrationSession:
             atomic_write_text(replay_path(current.map_file), json.dumps(replay, separators=(",", ":")))
 
         try:
+            check_roll_coverage(self._members, self._keyframes)
             solved = await self._solve(preview=False)
         except (ValueError, OverflowError):
             # Preserve a failed solve for diagnostics without replacing the active map.

@@ -32,7 +32,7 @@ from .builtin_drivers import (
     bind_builtin_drivers, builtin_name, builtin_recovery, open_h6870, readback_lock,
 )
 from .camera_map import (
-    CalibrationConflictError, camera_metadata, decode_camera_map, encode_layouts, replay_path,
+    CalibrationConflictError, camera_metadata, check_roll_coverage, decode_camera_map, encode_layouts, replay_path,
 )
 from .commands import OnboardScenes, normalize_command, resolve_stop
 from .control import ControlCoordinator, OneWaySession, Run
@@ -44,6 +44,7 @@ from .programs import Program
 from .display_definition import DisplayDefinition, OutputMap, physical_outputs
 from .display_runtime import DisplayEdit, ManagedDisplay, read_joint_map
 from .display_storage import DisplayRecords, allocate_display_id, saved_display_id
+from .h6870_identity import LAN_DRIVERS, driver_for_sku
 from .inventory import Inventory, InventoryStore
 from .inventory_json import read_json_inventory
 from .spaces import space_records
@@ -140,6 +141,9 @@ class ManagedDevice:
         self._driver_name = driver_config.driver if driver_config else None
         self._driver_options = driver_config.options if driver_config else {}
         self._output: DeviceDriver = driver if driver is not None else open_h6870(ip, reverse=reverse)
+        limit = getattr(self._output, "max_fps", None)
+        if type(limit) is int and limit > 0:
+            self.max_fps = min(self.max_fps, limit)
         if self._output.pixel_count != self.capabilities.pixel_count:
             raise ValueError("Driver frame size does not match device capabilities")
         self.reverse = reverse
@@ -1664,6 +1668,7 @@ class ManagedDevice:
             revision = self._calibration_revision
             captures = list(self._captures)
             layout = self.calibration_layout()
+        check_roll_coverage((self,), captures)
         result = triangulate_captures(captures, layout.pixel_count, layouts=(layout,))
         with self._state_lock:
             if revision != self._calibration_revision or layout != self.calibration_layout():
@@ -2165,6 +2170,8 @@ class DeviceManager:
                     raise ValueError(f"Device ID already registered: {cfg.device_id}")
                 if existing is not None:
                     if existing.ip == cfg.ip:
+                        if cfg.options and any(existing._driver_options.get(k) != v for k, v in cfg.options.items()):
+                            raise ValueError("Already registered. Set driver options in the startup configuration and restart.")
                         if cfg.hardware_id and existing.hardware_id is None:
                             if persist:
                                 self._save_inventory(self._inventory, updated=existing, hardware_id=cfg.hardware_id)
@@ -2557,11 +2564,26 @@ class DeviceManager:
         return self._scan_devices(self._drivers._discovery_services(driver, timeout), timeout)
 
     def _scan_devices(self, services: dict[str, DriverDiscovery], timeout: float) -> list[dict[str, Any]]:
+        # All selected Govee providers share one multicast scan and reply port.
+        scanned_lan = False
         for name, scan in services.items():
+            lan = name in LAN_DRIVERS
+            if lan and scanned_lan:
+                continue
+            scanned_lan |= lan
             with closing(discovery_replies(name, scan, float(timeout))) as replies:
                 for reply in replies:
                     try:
-                        self._accept_discovery(name, reply)
+                        if lan:
+                            model = driver_for_sku(reply.get("sku"))
+                            for device in self._inventory:
+                                if device.driver_type in LAN_DRIVERS and device.ip == reply.get("ip"):
+                                    device._output.check_model(model == device.driver_type)
+                            if model not in services:
+                                continue
+                            self._accept_discovery(model, reply)
+                        else:
+                            self._accept_discovery(name, reply)
                     except ValueError as exc:
                         _LOGGER.warning("Skipping invalid %s discovery reply: %s", name, exc)
         return self.list_devices()

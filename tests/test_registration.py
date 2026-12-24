@@ -48,13 +48,12 @@ with patch.object(socket, "socket", side_effect=AssertionError("Unexpected socke
     def test_lan_discovery_filters_skus_against_inventory(self):
         row = {"ip": "192.0.2.1", "device_id": "AA:01"}
         existing = {"desk": SimpleNamespace(driver_type="virtual")}
-        for sku, devices in ((None, {}), (6870, existing), ("H1234", existing)):
+        for sku, devices in ((None, {}), (6870, existing), ("H1234", existing), ("H1234", {}), ("H6176", {}), ("", {})):
             with self.subTest(sku=sku):
                 self.assertIsNone(registration.discovery_registration(
                     "h6870", {**row, "sku": sku}, devices, drivers=(),
                 ))
-        # Preserve the legacy first-device fallback for an unfamiliar SKU.
-        for sku, devices in (("H1234", {}), ("h6870", existing), ("H6871", existing)):
+        for sku, devices in (("h6870", existing), ("H6871", existing)):
             with self.subTest(sku=sku):
                 cfg = registration.discovery_registration("h6870", {**row, "sku": sku}, devices, drivers=())
                 self.assertEqual((cfg.sku, cfg.ip, cfg.hardware_id), (sku, row["ip"], row["device_id"]))

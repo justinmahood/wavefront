@@ -884,12 +884,33 @@ class TestServerDrivers(unittest.IsolatedAsyncioTestCase):
         scan.assert_not_called()
         factory.assert_not_called()
 
+    async def test_h6176_add_uses_lan_ip_and_nested_options(self):
+        self.registry = DriverRegistry(builtins=("h6176",))
+        self.lan.return_value.get_status.return_value = {"onOff": 1}
+        async with self.client() as client:
+            row = {"driver": "h6176", "ip": "192.0.2.20"}
+            rejected = await client.post("/api/devices", json=dict(row, options={"rolls": 4}))
+            self.assertEqual(rejected.status, 400)
+            self.lan.assert_not_called()
+            added = await client.post("/api/devices", json=dict(row, options={"rolls": 2, "gradient": True}))
+            self.assertEqual(added.status, 200)
+            device = (await added.json())["device"]
+            self.assertEqual((device["ip"], device["sku"], device["capabilities"]["pixel_count"]),
+                             (row["ip"], "H6176", 40))
+            self.assertNotIn("options", device)
+        saved, = read_inventory(self.config.data_dir).devices
+        self.assertEqual(saved["options"], {"rolls": 2, "gradient": True})
+
     async def test_empty_and_builtin_catalogs(self):
         async with self.client() as client:
             self.assertEqual(await (await client.get("/api/drivers")).json(), {"drivers": []})
         self.registry = DriverRegistry()
         async with self.client() as client:
-            lan, virtual = (await (await client.get("/api/drivers")).json())["drivers"]
+            drivers = {d["name"]: d for d in (await (await client.get("/api/drivers")).json())["drivers"]}
+            lan, virtual = drivers["h6870"], drivers["virtual"]
+            strip = drivers["h6176"]
+            self.assertEqual(strip["fields"][0]["name"], "ip")
+            self.assertEqual([f["name"] for f in strip["options"]], ["rolls", "gradient"])
             self.assertEqual((lan["name"], lan["fields"][0]["name"], lan["discoverable"]), ("h6870", "ip", True))
             size, = virtual["fields"]
             self.assertEqual((virtual["name"], virtual["discoverable"], virtual["options"]), ("virtual", False, []))

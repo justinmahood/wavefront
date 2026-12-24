@@ -11,17 +11,18 @@ from .._installation import CONTROL_AVAILABLE
 from ..devices import DeviceDriver
 from ..outputs import VirtualDriver
 from .commands import OnboardScenes
-from .driver_registry import DriverRegistry
+from .driver_registry import DriverOption, DriverRegistry
+from .h6870_identity import LAN_DRIVERS
 from .recovery import RecoveryPolicy
 from .registration import CONTROL_REQUIRED, DriverConfig, validate_device_entry
 
 if CONTROL_AVAILABLE:
-    from ..outputs import H6870Driver
+    from ..outputs import H6176Driver, H6870Driver
     from ..protocol import GoveeLanClient, SceneCatalog, discover
     from .h6870_recovery import plan_recovery
 
 
-# All H6870 clients and scans listen on the same fixed UDP port across engine instances.
+# All Govee LAN clients and scans listen on the same fixed UDP port across engine instances.
 _reply_lock = threading.Lock()
 
 
@@ -31,7 +32,7 @@ def _is_h6870(driver: DeviceDriver) -> bool:
 
 def readback_lock(driver: DeviceDriver) -> LockType:
     """Order reads and address changes for one device or a shared transport."""
-    if _is_h6870(driver):
+    if CONTROL_AVAILABLE and isinstance(driver, (H6870Driver, H6176Driver)):
         return _reply_lock
     shared = getattr(driver, "readback_lock", None)
     return shared if isinstance(shared, LockType) else threading.Lock()
@@ -50,17 +51,19 @@ def _discover_lan(timeout: float) -> list[dict[str, Any]]:
     # it before registration, which may itself need to probe the device.
     with _reply_lock:
         found = discover(timeout=timeout)
-    return [{"ip": d.ip, "device_id": d.device_id or None, "sku": d.sku or "H6870"} for d in found]
+    return [{"ip": d.ip, "device_id": d.device_id or None, "sku": d.sku} for d in found]
 
 
 def builtin_name(driver: DeviceDriver) -> str:
     if isinstance(driver, VirtualDriver):
         return "virtual"
+    if CONTROL_AVAILABLE and isinstance(driver, H6176Driver):
+        return "h6176"
     return "h6870" if _is_h6870(driver) else "custom"
 
 
 def builtin_recovery(name: str, driver: DeviceDriver) -> RecoveryPolicy | None:
-    if name == "h6870" and _is_h6870(driver):
+    if name in LAN_DRIVERS and name == builtin_name(driver):
         return plan_recovery
     return None
 
@@ -96,10 +99,10 @@ def _validate_builtin(config: DriverConfig) -> None:
         row["pixel_count"] = config.options["pixel_count"]
     else:
         if config.options:
-            raise ValueError("H6870 drivers do not accept options")
+            row["options"] = config.options
         row.update(ip=config.ip, hardware_id=config.hardware_id)
     _, key = validate_device_entry(row)
-    if config.driver == "h6870" and key != config.ip:
+    if config.driver in LAN_DRIVERS and key != config.ip:
         raise ValueError("Expected a normalized IPv4 address")
 
 
@@ -110,12 +113,21 @@ def bind_builtin_drivers(
     def h6870(config: DriverConfig) -> DeviceDriver:
         return open_h6870(config.ip, reverse=config.reverse)
 
+    def h6176(config: DriverConfig) -> DeviceDriver:
+        return H6176Driver(GoveeLanClient(config.ip), reverse=config.reverse, **config.options)
+
     def virtual(config: DriverConfig) -> DeviceDriver:
         return VirtualDriver(config.options["pixel_count"], reverse=config.reverse)
 
     drivers = registry._copy(builtins=builtins)
     if "virtual" in drivers:
         drivers._bind_builtin("virtual", virtual, _validate_builtin, label="Virtual RGB")
+    if CONTROL_AVAILABLE and "h6176" in drivers:
+        drivers._bind_builtin("h6176", h6176, _validate_builtin, label="H6176 outdoor strip",
+                              discover=_discover_lan, options=(
+                                  DriverOption("rolls", "10 m rolls (default 3)", "integer", False, 1, 3),
+                                  DriverOption("gradient", "Smooth transitions", "boolean", False),
+                              ))
     if CONTROL_AVAILABLE and "h6870" in drivers:
         drivers._bind_builtin("h6870", h6870, _validate_builtin, label="H6870 LAN", discover=_discover_lan)
         return drivers, SceneCatalog()

@@ -260,10 +260,7 @@ def resolve_ips(ips: list[str] | None) -> list[str]:
     if h6870s:
         print(f"Auto-discovered H6870 strand(s): {', '.join(h6870s)}")
         return h6870s
-    if devices:
-        print(f"Auto-discovered {devices[0].sku} at {devices[0].ip}")
-        return [devices[0].ip]
-    raise SystemExit("No Govee LAN device found; pass --ip <DEVICE_IP>.")
+    raise SystemExit("No compatible Govee H6870 discovered on the LAN.")
 
 
 def make_udp_socket(bind_host: str, port: int) -> socket.socket:

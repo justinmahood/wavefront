@@ -1,4 +1,4 @@
-"""One-packet recovery rules for Govee H6870 solid color and live brightness edits."""
+"""One-packet recovery rules for Govee solid colors and H6870 DDP brightness edits."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import time
 from typing import Any
 
 from ..devices import DeviceDriver
-from ..outputs import H6870Driver
+from ..outputs import H6176Driver, H6870Driver
 from .recovery import RecoveryEdit, RecoveryPlan
 
 # A busy shared reply port must not turn an old edit into a delayed write.
@@ -19,7 +19,7 @@ def _explicit_solid(edit: RecoveryEdit) -> bool:
 
 
 def _supported(edit: RecoveryEdit) -> bool:
-    return edit.driver == "h6870" and edit.sku.upper() == "H6870"
+    return (edit.driver, edit.sku.upper()) in {("h6870", "H6870"), ("h6176", "H6176")}
 
 
 def plan_recovery(edit: RecoveryEdit, previous: dict[str, Any]) -> RecoveryPlan | None:
@@ -27,17 +27,17 @@ def plan_recovery(edit: RecoveryEdit, previous: dict[str, Any]) -> RecoveryPlan 
         return None
     deadline = edit.sent_at + _RECOVERY_WINDOW
     if edit.was_solid and _explicit_solid(edit):
-        return _H6870Check(edit, "solid", deadline, previous)
+        return _GoveeCheck(edit, "solid", deadline, previous)
     # With power already confirmed on, HA/WLED's on=True writes only brightness.
-    if (edit.mode == "ddp" and edit.owner == "ddp" and edit.lease_id is not None
+    if (edit.driver == "h6870" and edit.mode == "ddp" and edit.owner == "ddp" and edit.lease_id is not None
             and "brightness" in edit.command and edit.command <= {"on", "brightness"}
             and "brightness" in previous and previous["brightness"] != edit.brightness):
-        return _H6870Check(edit, "brightness", deadline, previous)
+        return _GoveeCheck(edit, "brightness", deadline, previous)
     return None
 
 
 @dataclass
-class _H6870Check(RecoveryPlan):
+class _GoveeCheck(RecoveryPlan):
     previous: dict[str, Any]
     misses: int = 0
 
@@ -69,7 +69,7 @@ class _H6870Check(RecoveryPlan):
         return not final or self.misses >= 2
 
     def retry(self, driver: DeviceDriver) -> bool:
-        if self.misses < 2 or not isinstance(driver, H6870Driver):
+        if self.misses < 2 or not isinstance(driver, (H6870Driver, H6176Driver)):
             return False
         if self.field == "brightness":
             driver.set_brightness(self.edit.brightness)

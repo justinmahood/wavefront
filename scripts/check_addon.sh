@@ -39,7 +39,7 @@ else:
     raise SystemExit("Wavefront did not start with the default container command")
 assert info["version"] == version("wavefront")
 assert info["source_revision"] == (sys.argv[1] or None), info["source_revision"]
-assert {d["name"] for d in info["drivers"]} == {"h6870", "virtual"}
+assert {d["name"] for d in info["drivers"]} == {"h6870", "h6176", "virtual"}
 with urlopen(base + "/", timeout=2) as response:
     assert b"Wavefront" in response.read()
 print("Wavefront", info["version"], "started with the default container command")

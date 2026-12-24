@@ -184,10 +184,7 @@ def resolve_ip(ip: str | None) -> str:
         if d.sku == "H6870":
             print(f"Auto-discovered H6870 at {d.ip}")
             return d.ip
-    if devices:
-        print(f"Auto-discovered {devices[0].sku} at {devices[0].ip}")
-        return devices[0].ip
-    raise SystemExit("No Govee device discovered; pass --ip explicitly.")
+    raise SystemExit("No compatible Govee H6870 discovered on the LAN.")
 
 
 def main() -> int:

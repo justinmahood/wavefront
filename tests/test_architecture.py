@@ -50,7 +50,7 @@ def _engine_sources() -> set[Path]:
     sources.discard(ENGINE / "engine/__init__.py")
     sources.add(PACKAGE / "_installation.py")
     sources.update(ENGINE / name for name in (
-        "_async.py", "_legacy_calibration.py", "_h6870_output.py",
+        "_async.py", "_legacy_calibration.py", "_h6870_output.py", "_govee_lan_base.py", "_h6176_output.py",
         "effects/beacons.py", "effects/reconstruction.py", "effects/fixtures.py",
         "effects/registration.py",
         "devices.py", "outputs.py", "effects/calibration.py", "effects/mapper_sfm.py",
@@ -137,12 +137,13 @@ class TestPublicLibrarySurface(unittest.TestCase):
                                 ENGINE / "effects/registration.py", ENGINE / "engine/survey.py",
                             }:
                                 self.assertNotIn(module, {"wavefront.outputs", "wavefront.protocol"})
-                            if module == "wavefront._h6870_output":
+                            if module in ("wavefront._h6870_output", "wavefront._h6176_output"):
                                 self.assertEqual(source, ENGINE / "outputs.py")
                             if module == "wavefront.engine.h6870_recovery":
                                 self.assertEqual(source, ENGINE / "engine/builtin_drivers.py")
                             if source in shared and module == "wavefront.protocol":
-                                self.assertIn(source, {ENGINE / "engine/builtin_drivers.py", ENGINE / "_h6870_output.py"})
+                                self.assertIn(source, {ENGINE / "engine/builtin_drivers.py", ENGINE / "_h6870_output.py",
+                                                       ENGINE / "_govee_lan_base.py", ENGINE / "_h6176_output.py"})
                             if source in shared and module in libraries and symbol is not None:
                                 required[module].add(symbol)
                         else:
