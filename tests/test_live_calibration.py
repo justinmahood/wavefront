@@ -45,7 +45,8 @@ class TestLiveCalibration(unittest.IsolatedAsyncioTestCase):
         self.display = await self.engine.assemble_display(name="Pair", member_ids=list(self.engine.devices))
 
     async def test_beacons_observations_preview_and_single_commit(self):
-        def solve(views, *, count, layouts, fast_preview):
+        def solve(views, *, count, layouts, fast_preview, shape):
+            self.assertEqual(shape, "tree")
             if fast_preview:
                 raise ValueError("Move the camera")
             self.assertIsNone(self.device._owner)

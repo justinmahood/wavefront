@@ -1,4 +1,4 @@
-"""Tree reconstruction, strand priors and legacy mapper exports."""
+"""Camera reconstruction, geometry-specific completion and legacy mapper exports."""
 
 from __future__ import annotations
 
@@ -70,6 +70,17 @@ def _expand_keyframes_to_physical(
             indices.append(index)
             views.append(physical)
     return indices, views, rejected
+
+
+def _has_image_area(view: _Observations) -> bool:
+    """A line in every image leaves the camera poses underconstrained."""
+    u = [point[0] for point in view.values()]
+    v = [point[1] for point in view.values()]
+    cx, cy = sum(u) / len(u), sum(v) / len(v)
+    xx = sum((x - cx) ** 2 for x in u)
+    yy = sum((y - cy) ** 2 for y in v)
+    xy = sum((x - cx) * (y - cy) for x, y in zip(u, v))
+    return xx * yy - xy * xy > 1e-5 * (xx + yy) ** 2
 
 
 def _cylindrical_interpolate(
@@ -220,13 +231,14 @@ def solve_sfm_keyframes(
     strand_count: int | None = None,
     layouts: Iterable[CalibrationLayout] | None = None,
     fast_preview: bool = False,
+    shape: str = "tree",
 ) -> dict[str, Any]:
     """Solve full 3D LED positions & camera trajectory from uncalibrated walk-around keyframes.
 
     Works for arbitrary handheld paths (including tight corner arcs < 120 deg) without
     requiring known camera angles.
     """
-    geometry = CalibrationGeometry(layouts, count, strand_count)
+    geometry = CalibrationGeometry(layouts, count, strand_count, shape=shape)
     primary = _solve_candidate(keyframes, geometry, fast_preview, use_arc=False)
     stats = primary["stats"]
     # A large gap alone can be intentional. Retry only a poorly fitting
@@ -290,6 +302,9 @@ def _solve_views(
         raise ValueError("Need at least 2 keyframes with 6+ addresses and 8+ LEDs after filtering. "
                          "Hold the camera steady for overlapping views.")
 
+    if geometry.shape != "tree" and not any(_has_image_area(view) for view in views):
+        raise ValueError("The lights form a line in every view. Use fixed angles for a straight strip.")
+
     fit = reconstruct(
         views, count, fast_preview=fast_preview,
         bursts=[_burst(keyframes[i], i) for i in frame_indices] if use_arc else None,
@@ -320,7 +335,11 @@ def _solve_views(
         if len(rays) < 2 or (len(rays) == 2 and (low_confidence or _vec_dot(rays[0], rays[1]) > min_cos_parallax)):
             to_demote.add(pid)
 
-    if len(pts_map) > 16:
+    if geometry.shape != "tree":
+        pts_map = {i: point for i, point in pts_map.items() if i not in to_demote}
+        if not pts_map:
+            raise ValueError("Insufficient parallax. Move the camera sideways between views.")
+    elif len(pts_map) > 16:
         # Robust 3D MAD envelope filter on surviving points
         surv = [p for pid, p in pts_map.items() if pid not in to_demote]
         if len(surv) >= 12:
@@ -369,7 +388,7 @@ def _solve_views(
         for pid, p in pts_map.items()
     }
     # Re-center horizontal (x, y) onto the true vertical trunk axis (eliminates corner-occlusion bias!)
-    trunk_ax, trunk_ay = _estimate_trunk_axis(aligned_pts)
+    trunk_ax, trunk_ay = _estimate_trunk_axis(aligned_pts) if geometry.shape == "tree" else (0., 0.)
     for p in aligned_pts.values():
         p[0] -= trunk_ax
         p[1] -= trunk_ay
@@ -406,7 +425,7 @@ def _solve_views(
 
     # Pre-Stage-4 strand-neighbor jump filter: demote stray low-view points that leap far
     # from both adjacent wire neighbors on the same strand before running cylindrical wrap interpolation.
-    if len(aligned_pts) > 20:
+    if geometry.shape == "tree" and len(aligned_pts) > 20:
         r_vals = sorted(math.hypot(p[0], p[1]) for p in aligned_pts.values())
         r_scale = max(1e-4, r_vals[int(len(r_vals) * 0.90)])
         jump_demote: set[int] = set()
@@ -440,103 +459,111 @@ def _solve_views(
             for pid in jump_demote:
                 del aligned_pts[pid]
 
-    # Stage 4: Corner-Tree Completion (Ray-Constrained 1-View + Cylindrical Strand Interpolation)
-    multi_set = set(aligned_pts.keys())
+    multi_set = set(aligned_pts)
     single_view_count = 0
-    interp_count = 0
-
-    # Estimate per-strand wrap rate (radians per LED) from closely-spaced multi-view pairs
-    strand_dth_per_led: dict[int, float | None] = {}
-    anchors: list[list[int]] = []
-    for s_idx, (s_start, s_end) in enumerate(geometry.spans):
-        known_s = sorted(k for k in multi_set if s_start <= k < s_end)
-        if not known_s and not geometry.legacy:
-            raise ValueError("Need multi-view observations on every strand to calibrate this display")
-        anchors.append(known_s or sorted(multi_set))
-        rates: list[float] = []
-        for a_i, b_i in zip(known_s, known_s[1:]):
-            gap = b_i - a_i
-            if 1 <= gap <= 4:
-                pa, pb = aligned_pts[a_i], aligned_pts[b_i]
-                if math.hypot(pa[0], pa[1]) > 0.12 and math.hypot(pb[0], pb[1]) > 0.12:
-                    tha = math.atan2(pa[1], pa[0])
-                    thb = math.atan2(pb[1], pb[0])
-                    dth = (thb - tha + math.pi) % math.tau - math.pi
-                    rates.append(dth / gap)
-        strand_dth_per_led[s_idx] = _median(rates) if len(rates) >= 5 else None
-
-    # Helper: strand-local cylindrical prior between nearest multi-view neighbors
-    def _strand_prior(pid: int) -> list[float]:
-        s_idx = geometry.strand_indices[pid]
-        known_s = anchors[s_idx]
-        prev_i = max((k for k in known_s if k < pid), default=None)
-        next_i = min((k for k in known_s if k > pid), default=None)
-        if prev_i is not None and next_i is not None:
-            gap = next_i - prev_i
-            a = (pid - prev_i) / gap
-            rate = strand_dth_per_led.get(s_idx)
-            exp_dth = (rate * gap) if (rate is not None and gap <= 25) else None
-            return _cylindrical_interpolate(aligned_pts[prev_i], aligned_pts[next_i], a, expected_dth=exp_dth)
-        if prev_i is not None:
-            return list(aligned_pts[prev_i])
-        assert next_i is not None
-        return list(aligned_pts[next_i])
-
-    full_pts: list[list[float]] = [[0.0, 0.0, 0.0]] * count
     final_views: list[int] = [0] * count
     support: list[list[int]] = [[] for _ in range(count)]
     for j, pid in inliers:
         if pid in multi_set and j in good_view_set:
             support[pid].append(j)
 
-    for pid in range(count):
-        if pid in aligned_pts:
-            full_pts[pid] = aligned_pts[pid]
-            final_views[pid] = inlier_counts.get(pid, 2)
-        elif pid in obs_views and any(j in good_view_set for j in obs_views[pid]):
-            # 1-view ray-constrained projection onto the wire-interpolated prior depth!
-            j = max((jj for jj in obs_views[pid] if jj in good_view_set), key=lambda jj: views[jj][pid][2])
-            u_obs, v_obs, _c = views[j][pid]
-            ray_cam = _vec_unit([u_obs / focal, v_obs / focal, 1.0])
-            ray_w = _mat3_t_vec(cam_rays_R[j], ray_cam)
-            origin = cam_centers[j]
-            prior = _strand_prior(pid)
-            rel = [prior[k] - origin[k] for k in range(3)]
-            d_proj = max(0.2, _vec_dot(rel, ray_w))
-            cand = [origin[k] + d_proj * ray_w[k] for k in range(3)]
-            # Blend gently if ray projection deviates wildly from wire prior
-            dist_prior = _vec_norm([cand[k] - prior[k] for k in range(3)])
-            if dist_prior > 0.65:
-                full_pts[pid] = prior
+    if geometry.shape != "tree":
+        measured = {i: (x, y, z) for i, (x, y, z) in aligned_pts.items()}
+        points, (cx, cy, zmin, scale_r) = geometry.fit_surface(measured)
+        zspan = scale_r
+        norm = [((x - cx) / scale_r, (y - cy) / scale_r, (z - zmin) / scale_r) for x, y, z in points]
+        final_views = [len(views_for_pixel) for views_for_pixel in support]
+        interp_count = count - len(measured)
+    else:
+        # Stage 4: Corner-Tree Completion (Ray-Constrained 1-View + Cylindrical Strand Interpolation)
+        interp_count = 0
+
+        # Estimate per-strand wrap rate (radians per LED) from closely-spaced multi-view pairs
+        strand_dth_per_led: dict[int, float | None] = {}
+        anchors: list[list[int]] = []
+        for s_idx, (s_start, s_end) in enumerate(geometry.spans):
+            known_s = sorted(k for k in multi_set if s_start <= k < s_end)
+            if not known_s and not geometry.legacy:
+                raise ValueError("Need multi-view observations on every strand to calibrate this display")
+            anchors.append(known_s or sorted(multi_set))
+            rates: list[float] = []
+            for a_i, b_i in zip(known_s, known_s[1:]):
+                gap = b_i - a_i
+                if 1 <= gap <= 4:
+                    pa, pb = aligned_pts[a_i], aligned_pts[b_i]
+                    if math.hypot(pa[0], pa[1]) > 0.12 and math.hypot(pb[0], pb[1]) > 0.12:
+                        tha = math.atan2(pa[1], pa[0])
+                        thb = math.atan2(pb[1], pb[0])
+                        dth = (thb - tha + math.pi) % math.tau - math.pi
+                        rates.append(dth / gap)
+            strand_dth_per_led[s_idx] = _median(rates) if len(rates) >= 5 else None
+
+        # Helper: strand-local cylindrical prior between nearest multi-view neighbors
+        def _strand_prior(pid: int) -> list[float]:
+            s_idx = geometry.strand_indices[pid]
+            known_s = anchors[s_idx]
+            prev_i = max((k for k in known_s if k < pid), default=None)
+            next_i = min((k for k in known_s if k > pid), default=None)
+            if prev_i is not None and next_i is not None:
+                gap = next_i - prev_i
+                a = (pid - prev_i) / gap
+                rate = strand_dth_per_led.get(s_idx)
+                exp_dth = (rate * gap) if (rate is not None and gap <= 25) else None
+                return _cylindrical_interpolate(aligned_pts[prev_i], aligned_pts[next_i], a, expected_dth=exp_dth)
+            if prev_i is not None:
+                return list(aligned_pts[prev_i])
+            assert next_i is not None
+            return list(aligned_pts[next_i])
+
+        full_pts: list[list[float]] = [[0.0, 0.0, 0.0]] * count
+        for pid in range(count):
+            if pid in aligned_pts:
+                full_pts[pid] = aligned_pts[pid]
+                final_views[pid] = inlier_counts.get(pid, 2)
+            elif pid in obs_views and any(j in good_view_set for j in obs_views[pid]):
+                # 1-view ray-constrained projection onto the wire-interpolated prior depth!
+                j = max((jj for jj in obs_views[pid] if jj in good_view_set), key=lambda jj: views[jj][pid][2])
+                u_obs, v_obs, _c = views[j][pid]
+                ray_cam = _vec_unit([u_obs / focal, v_obs / focal, 1.0])
+                ray_w = _mat3_t_vec(cam_rays_R[j], ray_cam)
+                origin = cam_centers[j]
+                prior = _strand_prior(pid)
+                rel = [prior[k] - origin[k] for k in range(3)]
+                d_proj = max(0.2, _vec_dot(rel, ray_w))
+                cand = [origin[k] + d_proj * ray_w[k] for k in range(3)]
+                # Blend gently if ray projection deviates wildly from wire prior
+                dist_prior = _vec_norm([cand[k] - prior[k] for k in range(3)])
+                if dist_prior > 0.65:
+                    full_pts[pid] = prior
+                    interp_count += 1
+                    final_views[pid] = 0
+                else:
+                    full_pts[pid] = cand
+                    support[pid].append(j)
+                    single_view_count += 1
+                    final_views[pid] = 1
+            else:
+                full_pts[pid] = _strand_prior(pid)
                 interp_count += 1
                 final_views[pid] = 0
-            else:
-                full_pts[pid] = cand
-                support[pid].append(j)
-                single_view_count += 1
-                final_views[pid] = 1
-        else:
-            full_pts[pid] = _strand_prior(pid)
-            interp_count += 1
-            final_views[pid] = 0
 
-    # Canonical normalization: preserve trunk-centered (x, y) in [-1, 1] and z in [0, 1] via robust percentiles
-    cx, cy = 0.0, 0.0
-    zs_sorted = sorted(p[2] for p in full_pts)
-    zmin = zs_sorted[min(count - 1, int(count * 0.015))]
-    zmax = zs_sorted[min(count - 1, int(count * 0.985))]
-    zspan = max(1e-4, zmax - zmin)
-    radii = sorted(math.hypot(p[0] - cx, p[1] - cy) for p in full_pts)
-    scale_r = max(1e-4, radii[min(count - 1, int(count * 0.96))])
+        # Canonical normalization: preserve trunk-centered (x, y) in [-1, 1] and z in [0, 1] via robust percentiles
+        cx, cy = 0.0, 0.0
+        zs_sorted = sorted(p[2] for p in full_pts)
+        zmin = zs_sorted[min(count - 1, int(count * 0.015))]
+        zmax = zs_sorted[min(count - 1, int(count * 0.985))]
+        zspan = max(1e-4, zmax - zmin)
+        radii = sorted(math.hypot(p[0] - cx, p[1] - cy) for p in full_pts)
+        scale_r = max(1e-4, radii[min(count - 1, int(count * 0.96))])
 
-    norm: list[Point3D] = [
-        (
-            max(-1.08, min(1.08, (p[0] - cx) / scale_r)),
-            max(-1.08, min(1.08, (p[1] - cy) / scale_r)),
-            max(0.0, min(1.0, (p[2] - zmin) / zspan)),
-        )
-        for p in full_pts
-    ]
+        norm = [
+            (
+                max(-1.08, min(1.08, (p[0] - cx) / scale_r)),
+                max(-1.08, min(1.08, (p[1] - cy) / scale_r)),
+                max(0.0, min(1.0, (p[2] - zmin) / zspan)),
+            )
+            for p in full_pts
+        ]
 
     # Normalize good camera positions into the same canonical frame so the 3D viewer can draw the camera trail
     export_cams: list[dict[str, Any]] = []
@@ -569,7 +596,8 @@ def _solve_views(
     # A strand-local median can rescue unreliable depth when the rays
     # are nearly parallel. Still bound its error in every supporting view.
     proposed = norm.copy()
-    geometry.repair_outliers(proposed, 0.42)
+    if geometry.shape == "tree":
+        geometry.repair_outliers(proposed, 0.42)
     norm = [rounded(point) for point in norm]
     occupied = {norm[i] for i in range(count) if support[i]}
     outliers = blocked = narrow_repairs = 0
@@ -621,6 +649,11 @@ def _solve_views(
                 behind_camera += 1
     final_errors.sort()
     samples = len(final_errors)
+    if geometry.shape != "tree" and (
+        not samples or behind_camera or final_errors[math.ceil(0.95 * samples) - 1] > 5.0
+    ):
+        hint = " For a straight strip, use fixed angles." if geometry.shape == "strip" else ""
+        raise ValueError("Unreliable geometry. Capture more overlapping views from different angles." + hint)
     final_median = (final_errors[(samples - 1) // 2] + final_errors[samples // 2]) / 2 if samples else None
 
     return {

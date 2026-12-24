@@ -15,10 +15,11 @@ from uuid import uuid4
 from .._async import drain
 from ..devices import CalibrationLayout
 from ..effects.beacons import RedBlueCodebook
+from ..effects.calibration import geometry_parameters
 from ..effects.fixtures import MAX_FIXTURES, MIN_FIXTURES, solve_fixture_keyframes
 from ..effects.mapper_sfm import CameraPathError, solve_sfm_keyframes
 from ..rendering import RGB
-from .camera_map import check_roll_coverage, encode_layouts, replay_path
+from .camera_map import calibration_shape, check_roll_coverage, encode_layouts, replay_path
 from .config import atomic_write_text
 from .device_manager import ManagedDevice
 from .display_runtime import ManagedDisplay
@@ -71,6 +72,9 @@ def decode_replay(data: dict[str, Any]) -> tuple[tuple[CalibrationLayout, ...], 
     """Validate a versioned scan in its original raw address order for offline solving."""
     if not isinstance(data, dict) or data.get("format") != "live_video_sfm_v1":
         raise ValueError("Expected a live scan replay. Download the scan instead of the map.")
+    params = geometry_parameters(data.get("geometry", "tree"))
+    if data.get("geometry_parameters", params) != params:
+        raise ValueError("Unsupported scan geometry parameters")
     raw = data.get("calibration_layouts")
     frames = data.get("keyframes")
     if not isinstance(raw, list) or not raw or not all(isinstance(item, dict) for item in raw):
@@ -132,7 +136,37 @@ def read_replay(current: ManagedDevice | ManagedDisplay) -> dict[str, Any]:
     return {
         "format": data["format"], "captured_at": data["captured_at"], "outcome": data["outcome"],
         "keyframes": frames, "calibration_layouts": encode_layouts(layouts),
+        "geometry": data.get("geometry", "tree"),
+        "geometry_parameters": geometry_parameters(data.get("geometry", "tree")),
     }
+
+
+async def refit_scan(target: RuntimeTarget, geometry: str | None) -> dict[str, Any]:
+    """Reprocess an existing live scan without acquiring a playback lease."""
+    def snapshot(current: ManagedDevice | ManagedDisplay):
+        members = current.calibration_members()
+        try:
+            scan = read_replay(current)
+        except KeyError as exc:
+            raise ValueError("No saved live scan for this display") from exc
+        if scan["format"] != "live_video_sfm_v1":
+            raise ValueError("Only structured-light scans can be refitted")
+        check_roll_coverage(members, scan["keyframes"])
+        return current._calibration_revision, members, scan, calibration_shape(members, geometry)
+
+    revision, members, scan, shape = await target._run(snapshot)
+    layouts, frames = decode_replay(scan)
+    result = await asyncio.to_thread(solve_sfm_keyframes, frames, layouts=layouts, shape=shape)
+
+    def commit(current: ManagedDevice | ManagedDisplay) -> dict[str, Any]:
+        if (revision != current._calibration_revision or members != current.calibration_members()
+                or scan != read_replay(current)):
+            raise ValueError("The scan or calibration changed during fitting. Reload and try again.")
+        if isinstance(current, ManagedDisplay):
+            return deepcopy(current.mapper_save_result(result, expected_members=members))
+        return deepcopy(current.mapper_save_result(result))
+
+    return await target._run(commit)
 
 
 class LiveCalibrationSession:
@@ -142,12 +176,13 @@ class LiveCalibrationSession:
 
     def __init__(
         self, target: RuntimeTarget, name: str, members: tuple[ManagedDevice, ...],
-        revision: int | str, layouts: tuple[CalibrationLayout, ...], codebook: RedBlueCodebook, slot_ms: float,
+        revision: int | str, layouts: tuple[CalibrationLayout, ...], codebook: RedBlueCodebook, slot_ms: float, *, geometry: str | None = None,
     ) -> None:
         self._target = target
         self._name = name
         self._members = members
         self._revision = revision
+        self._shape = geometry
         self._layouts = layouts
         self._led_count = sum(layout.pixel_count for layout in layouts)
         self._codebook = codebook
@@ -166,7 +201,7 @@ class LiveCalibrationSession:
         self._beacon = asyncio.create_task(self._run_beacons(), name="live-mapper-beacon")
 
     @classmethod
-    async def _start(cls, target: RuntimeTarget, slot_ms: float) -> LiveCalibrationSession:
+    async def _start(cls, target: RuntimeTarget, slot_ms: float, geometry: str | None = None) -> LiveCalibrationSession:
         def prepare(
             current: ManagedDevice | ManagedDisplay,
         ) -> tuple[str, tuple[ManagedDevice, ...], int, tuple[CalibrationLayout, ...], RedBlueCodebook]:
@@ -181,7 +216,8 @@ class LiveCalibrationSession:
         name, members, revision, layouts, book = await target._run(prepare)
         # Shutdown may have started while the worker was building the codebook.
         target._engine.require_running()
-        return cls(target, name, members, revision, layouts, book, slot_ms)
+        return cls(target, name, members, revision, layouts, book, slot_ms,
+                   geometry=calibration_shape(members, geometry))
 
     @property
     def active(self) -> bool:
@@ -192,6 +228,7 @@ class LiveCalibrationSession:
         """Return a detached description of the beacon sequence for the camera."""
         return {
             "target_name": self._name,
+            **({"geometry": self._shape} if self._shape else {}),
             "led_count": self._led_count,
             "razer_count": self._codebook.count,
             "calibration_counts": [layout.address_count for layout in self._layouts],
@@ -264,7 +301,7 @@ class LiveCalibrationSession:
         # its result even if the worker is already running.
         return await asyncio.to_thread(
             solve_sfm_keyframes, list(self._keyframes), count=self._led_count,
-            layouts=self._layouts, fast_preview=preview,
+            layouts=self._layouts, fast_preview=preview, shape=self._shape,
         )
 
     async def _run_preview(self) -> None:
@@ -411,6 +448,8 @@ class LiveCalibrationSession:
                 return
             replay = {
                 "format": "live_video_sfm_v1",
+                "geometry": self._shape,
+                "geometry_parameters": geometry_parameters(self._shape),
                 "captured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "outcome": outcome,
                 "member_ids": [d.id for d in self._members],

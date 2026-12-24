@@ -196,11 +196,25 @@ class DisplayDefinition:
         return {"name": self.name, "device_ids": list(self.device_ids),
                 "arrangement": self.arrangement, "offsets": {k: list(v) for k, v in self.offsets.items()}}
 
+    def camera_order(self, devices: list[ManagedDevice], values: Sequence[_T]) -> tuple[_T, ...]:
+        """New surface maps are stored in beacon order. Render in logical frame order."""
+        if self.map_meta.get("geometry") not in ("strip", "plane") or not any(d.reverse for d in devices):
+            return tuple(values)
+        ordered = []
+        start = 0
+        for device in devices:
+            stop = start + device.capabilities.pixel_count
+            block = values[start:stop]
+            ordered.extend(reversed(block) if device.reverse else block)
+            start = stop
+        return tuple(ordered)
+
     def layout(self, devices: list[ManagedDevice]) -> DisplayLayoutSnapshot:
         joint_points = self.joint_points if [d.id for d in devices] == list(self.device_ids) else None
         return DisplayLayoutSnapshot(
             devices, tuple(d.capabilities.pixel_count for d in devices), self.arrangement, self.offsets,
-            joint_points, [d.points_3d for d in devices], self.output_map, self.sample_indices,
+            self.camera_order(devices, joint_points) if joint_points else None,
+            [d.points_3d for d in devices], self.output_map, self.sample_indices,
         )
 
 

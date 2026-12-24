@@ -18,14 +18,17 @@ from wavefront.engine.camera_map import encode_layouts
 from wavefront.engine.live_calibration import decode_replay, replay_fixtures
 
 
-def replay(scan: dict[str, Any]) -> dict[str, Any]:
+def replay(scan: dict[str, Any], *, geometry: str | None = None) -> dict[str, Any]:
     """Use the production solver and the exact ordered layouts from capture time."""
+    if geometry is not None and scan.get("format") != "live_video_sfm_v1":
+        raise ValueError("Geometry overrides require a structured-light scan")
     if scan.get("format") == "space_scan_v1":
         return replay_survey(scan)
     if scan.get("format") == "fixture_scan_v1":
         return replay_fixtures(scan)
     layouts, frames = decode_replay(scan)
-    result = solve_sfm_keyframes(frames, layouts=layouts)
+    shape = scan.get("geometry", "tree") if geometry is None else geometry
+    result = solve_sfm_keyframes(frames, layouts=layouts, shape=shape)
     result["calibration_layouts"] = encode_layouts(layouts)
     return result
 
@@ -83,6 +86,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Live scan replay or a previously solved map")
     parser.add_argument("--output", type=Path, help="Write the replayed geometry to a new file")
+    parser.add_argument("--geometry", choices=("tree", "strip", "plane"), help="Override the captured geometry")
     parser.add_argument("--reference", type=Path, help="Independent pixel positions by raw address")
     parser.add_argument("--h6870", action="store_true", help="Supply H6870 wiring for legacy map exports")
     args = parser.parse_args()
@@ -91,7 +95,7 @@ def main() -> None:
         if not isinstance(data, dict):
             raise ValueError("Expected a scan or map object")
         if "leds" in data:
-            if args.output:
+            if args.output or args.geometry:
                 raise ValueError("Only a live scan can be re-solved")
             result = data
             if args.h6870 and "calibration_layouts" not in result:
@@ -100,7 +104,7 @@ def main() -> None:
                     raise ValueError("Expected complete H6870 strands")
                 result["calibration_layouts"] = encode_layouts([LEGACY_LAYOUT] * strands)
         else:
-            result = replay(data)
+            result = replay(data, geometry=args.geometry)
         print(json.dumps(result["stats"], indent=2))
         cameras = result.get("cameras")
         if cameras and all("view" in c and "burst" not in c for c in cameras):

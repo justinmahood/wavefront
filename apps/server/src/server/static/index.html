@@ -840,15 +840,27 @@
             </div>
           </div>
 
-          <!-- Live 3D Tree Scanner -->
+          <!-- 3D camera calibration -->
           <div id="scannerCard" class="card">
             <div class="card-hdr">
               <div class="card-title-group">
-                <h2>Live 3D Tree Scanner</h2>
-                <p class="card-sub">Walk or pan naturally around your tree &mdash; no tripod or angles needed</p>
+                <h2>3D camera calibration</h2>
+                <p class="card-sub">Move around the lights and keep both ends of each strand in view.</p>
               </div>
               <span class="count-badge" style="color:var(--ok-text);border-color:var(--ok-border)">Live AR</span>
             </div>
+
+            <div class="row">
+              <label for="scanGeometry">Geometry</label>
+              <select id="scanGeometry">
+                <option value="">Device default</option>
+                <option value="tree">Tree</option>
+                <option value="strip">Strip</option>
+                <option value="plane">Plane</option>
+              </select>
+              <button id="btnRefitScan" class="sec" type="button">Refit last scan</button>
+            </div>
+            <p class="card-sub" id="geometryHint"></p>
 
             <div class="scan-hero">
               <button id="btnLiveStart" class="ok scan-cta-btn" type="button">
@@ -856,7 +868,7 @@
                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
                   <circle cx="12" cy="13" r="4"></circle>
                 </svg>
-                <span>Scan Tree in 3D</span>
+                <span>Scan lights in 3D</span>
               </button>
               <p class="scan-hero-sub">
                 Opens fullscreen camera view. Lights paint <strong>green</strong> right on the video as they lock in 3D &mdash; tap <strong>Done</strong> whenever your tree looks covered.

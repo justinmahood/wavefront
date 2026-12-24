@@ -623,8 +623,12 @@ def create_app(
         try:
             # Bind before reading the body, just as for light commands.
             target = live_target(req)
-            if operation == "solve":
-                return web.json_response(await target.solve_calibration())
+            if operation in ("solve", "refit"):
+                body = await _json_object(req, allow_empty=True)
+                if body.keys() - {"geometry"}:
+                    raise ValueError("Expected only the camera geometry")
+                solve = target.refit_calibration if operation == "refit" else target.solve_calibration
+                return web.json_response(await solve(geometry=body.get("geometry")))
             if operation == "reset":
                 body = await _json_object(req, allow_empty=True)
                 await target.reset_calibration(clear_saved=body.get("clear_saved", False))
@@ -634,7 +638,9 @@ def create_app(
             if operation == "capture":
                 if "angle_deg" not in body:
                     raise ValueError("Expected angle_deg")
-                count = await target.add_calibration_capture(body["angle_deg"], body.get("points", []))
+                count = await target.add_calibration_capture(
+                    body["angle_deg"], body.get("points", []), aspect=body.get("aspect", 2.),
+                )
                 return web.json_response({"ok": True, "captures": count})
             try:
                 await target.show_calibration_pattern(
@@ -810,7 +816,7 @@ def create_app(
             web.get(base + "/map", handle_map),
             web.get(base + "/map/replay", handle_scan_replay),
             web.get(base + "/xmodel", handle_xmodel),
-            web.post(base + "/mapper/{operation:pattern|capture|reset|solve}", handle_mapper),
+            web.post(base + "/mapper/{operation:pattern|capture|reset|solve|refit}", handle_mapper),
         ]
 
     app.add_routes(

@@ -32,7 +32,8 @@ from .builtin_drivers import (
     bind_builtin_drivers, builtin_name, builtin_recovery, open_h6870, readback_lock,
 )
 from .camera_map import (
-    CalibrationConflictError, camera_metadata, check_roll_coverage, decode_camera_map, encode_layouts, replay_path,
+    CalibrationConflictError, calibration_shape, camera_metadata, check_roll_coverage, decode_camera_map,
+    encode_layouts, replay_path,
 )
 from .commands import OnboardScenes, normalize_command, resolve_stop
 from .control import ControlCoordinator, OneWaySession, Run
@@ -298,6 +299,11 @@ class ManagedDevice:
             return list(reversed(layout.points)) if self.reverse else list(layout.points)
         return generate_cone_spiral(self._output.pixel_count, turns=self.turns, top_down=self.top_down)
 
+    def _camera_order(self, points: list[Point3D]) -> list[Point3D]:
+        if self.reverse and self._map_meta.get("geometry") in ("strip", "plane"):
+            return points[::-1]
+        return points
+
     def _load_points_3d(self) -> list[Point3D]:
         if self.map_file.is_file() and (
             self.capabilities.display_layout is None or calibration_layout_for(self.capabilities) is not None
@@ -309,7 +315,7 @@ class ManagedDevice:
                     data, self._output.pixel_count, layouts=(layout,) if layout else (),
                 )
                 self.has_camera_map = True
-                return points
+                return self._camera_order(points)
             except Exception as exc:
                 _LOGGER.warning("Failed loading camera map %s: %s", self.map_file, exc)
         self.has_camera_map = False
@@ -1620,8 +1626,8 @@ class ManagedDevice:
             self._notify()
 
     @serialized
-    def mapper_add_capture(self, angle_deg: float, points: list[dict[str, Any]]) -> int:
-        capture = {"angle_deg": angle_deg, "points": points}
+    def mapper_add_capture(self, angle_deg: float, points: list[dict[str, Any]], *, aspect: float = 2.) -> int:
+        capture = {"angle_deg": angle_deg, "points": points, "aspect": aspect}
         self._captures = [c for c in self._captures if c["angle_deg"] != angle_deg] + [capture]
         self._calibration_revision += 1
         return len(self._captures)
@@ -1644,7 +1650,8 @@ class ManagedDevice:
         points, meta = decode_camera_map(result, self._output.pixel_count, layouts=layouts)
         atomic_write_json(self.map_file, result)
         self._calibration_revision += 1
-        self.points_3d, self._map_meta = points, meta
+        self._map_meta = meta
+        self.points_3d = self._camera_order(points)
         self.has_camera_map = True
         self._notify()
         return result
@@ -1662,14 +1669,15 @@ class ManagedDevice:
         self.calibration_layout()
         return (self,)
 
-    def mapper_solve(self) -> dict[str, Any]:
+    def mapper_solve(self, *, geometry: str | None = None) -> dict[str, Any]:
         with self._state_lock:
             self.calibration_members()
             revision = self._calibration_revision
             captures = list(self._captures)
             layout = self.calibration_layout()
+        shape = calibration_shape((self,), geometry)
         check_roll_coverage((self,), captures)
-        result = triangulate_captures(captures, layout.pixel_count, layouts=(layout,))
+        result = triangulate_captures(captures, layout.pixel_count, layouts=(layout,), shape=shape)
         with self._state_lock:
             if revision != self._calibration_revision or layout != self.calibration_layout():
                 raise ValueError("Device calibration changed during solve. Start a new scan.")
@@ -1750,6 +1758,8 @@ class ManagedDevice:
     @serialized
     def get_map_info(self) -> dict[str, Any]:
         obs = self._map_meta.get("observed_views") or []
+        if self.reverse and self._map_meta.get("geometry") in ("strip", "plane"):
+            obs = obs[::-1]
         leds = [
             {
                 "index": i,
@@ -1811,6 +1821,8 @@ class ManagedDevice:
             self.reverse = bool(reverse)
             if self._placement:
                 self._placement.revision = uuid4().hex
+            if self.has_camera_map and self._map_meta.get("geometry") in ("strip", "plane"):
+                self.points_3d = self.points_3d[::-1]
             if not self.has_camera_map and self.capabilities.display_layout is not None:
                 self.points_3d = self._default_points()
         if turns is not None:

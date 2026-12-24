@@ -173,10 +173,11 @@ class TestCameraMaps(unittest.TestCase):
         device = self.manager.devices[self.left]
         entered, proceed = threading.Event(), threading.Event()
 
-        def solve(captures, count, *, layouts):
+        def solve(captures, count, *, layouts, shape):
+            self.assertEqual(shape, "tree")
             entered.set()
             self.assertTrue(proceed.wait(3))
-            self.assertEqual(captures, [{"angle_deg": 15, "points": [{"index": 1}]}])
+            self.assertEqual(captures, [{"angle_deg": 15, "points": [{"index": 1}], "aspect": 2.0}])
             return solved_map(1)
 
         with patch("wavefront.engine.device_manager.triangulate_captures", solve), ThreadPoolExecutor(1) as pool:

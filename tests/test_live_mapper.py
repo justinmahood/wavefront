@@ -441,6 +441,20 @@ class TestLiveMapperWebSocket(AioHTTPTestCase):
         text = await resp.text()
         self.assertIn("createLiveVideoMapper", text)
 
+    async def test_choose_camera_shape_and_refuse_a_missing_replay(self):
+        device = next(iter(self.app[KEY_RUNTIME].devices))
+        path = f"/api/devices/{device}/mapper/"
+        bad = await self.client.post(path + "solve", json={"geometry": "wall"})
+        self.assertEqual(bad.status, 400)
+        self.assertIn("geometry", (await bad.json())["error"])
+        absent = await self.client.post(path + "refit", json={"geometry": "strip"})
+        self.assertEqual(absent.status, 400)
+        self.assertIn("No saved live scan", (await absent.json())["error"])
+        async with self.client.ws_connect("/ws/mapper") as ws, asyncio.timeout(5):
+            await ws.send_json({"type": "start", "device_id": device, "geometry": "plane"})
+            started = await ws.receive_json()
+            self.assertEqual((started["type"], started["geometry"]), ("started", "plane"))
+
     async def test_rejected_device_scan_is_downloadable_and_bad_files_are_reported(self):
         dev = self.app[KEY_MANAGER].ordered_devices()[0]
         url = f"/api/devices/{dev.id}/map/replay"
@@ -730,7 +744,8 @@ class TestLiveMapperWebSocket(AioHTTPTestCase):
         dev = self.app[KEY_MANAGER].ordered_devices()[0]
         entered, release = threading.Event(), threading.Event()
 
-        def solve(_views, *, count, layouts, fast_preview):
+        def solve(_views, *, count, layouts, fast_preview, shape):
+            self.assertEqual(shape, "tree")
             if fast_preview:
                 entered.set()
                 release.wait(8)
@@ -790,7 +805,8 @@ class TestLiveMapperWebSocket(AioHTTPTestCase):
         original = display.map_file.read_bytes()
         entered, release = threading.Event(), threading.Event()
 
-        def solve(_views, *, count, layouts, fast_preview):
+        def solve(_views, *, count, layouts, fast_preview, shape):
+            self.assertEqual(shape, "tree")
             entered.set()
             release.wait(8)
             return {"leds": [{"x": 7, "y": 8, "z": 9}] * count}
