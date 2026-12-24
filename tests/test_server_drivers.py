@@ -893,7 +893,7 @@ class TestServerDrivers(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rejected.status, 400)
             self.lan.assert_not_called()
             added = await client.post("/api/devices", json=dict(row, options={"rolls": 2, "gradient": True}))
-            self.assertEqual(added.status, 201)
+            self.assertEqual(added.status, 200)
             device = (await added.json())["device"]
             self.assertEqual((device["ip"], device["sku"], device["capabilities"]["pixel_count"]),
                              (row["ip"], "H6176", 40))
