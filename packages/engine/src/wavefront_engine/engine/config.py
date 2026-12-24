@@ -282,7 +282,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--port", dest="api_port", type=int, help="HTTP/WS API & Web UI port (default: 8099)")
     p.add_argument("--ip", dest="extra_ips", action="append", metavar="IP", help="Seed H6870 LAN IP (repeatable)")
     p.add_argument("--builtin-drivers", type=_driver_names, metavar="NAMES",
-                   help="Comma-separated built-ins (h6870,virtual) or none. Default: all installed")
+                   help="Comma-separated built-ins (h6870,h6176,virtual) or none. Default: all installed")
     p.add_argument("--no-discover", dest="auto_discover", action="store_false", default=None, help="Disable discovery at startup")
     p.add_argument("--ddp-port", type=int, help="DDP UDP port, 0 to disable (default: 4048)")
     p.add_argument("--artnet-port", type=int, help="Art-Net UDP port, 0 to disable (default: 6454)")

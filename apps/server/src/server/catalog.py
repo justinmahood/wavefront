@@ -13,7 +13,7 @@ def driver_catalog(runtime: EngineRuntime) -> list[dict[str, Any]]:
     """Describe public registration inputs without inspecting configured devices."""
     entries = []
     for driver in runtime.drivers:
-        if driver.name == "h6870":
+        if driver.name in ("h6870", "h6176"):
             field = DriverOption("ip", "LAN IPv4 address")
         elif driver.name == "virtual":
             field = DriverOption("pixel_count", "Pixels", "integer", minimum=1, maximum=4096)

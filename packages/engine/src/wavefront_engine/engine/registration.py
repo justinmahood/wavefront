@@ -11,17 +11,19 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from .._installation import CONTROL_AVAILABLE
 from .h6870_identity import (
-    match_lan_device, resolve_identity, slugify_id as slugify_id, validate_address, validate_identities,
+    LAN_DRIVERS, driver_for_sku, match_lan_device, resolve_identity, slugify_id as slugify_id,
+    validate_address, validate_identities,
 )
 
 if TYPE_CHECKING:
     from .device_manager import ManagedDevice
 
 _T = TypeVar("_T")
-# Both names stay reserved, including in virtual-only installations.
-BUILTIN_DRIVERS = frozenset({"h6870", "virtual"})
+# These names stay reserved even in virtual-only installations.
+BUILTIN_DRIVERS = LAN_DRIVERS | {"virtual"}
+LAN_OPTIONS = {"h6176": {"rolls", "gradient"}}
 AVAILABLE_BUILTINS = BUILTIN_DRIVERS if CONTROL_AVAILABLE else frozenset({"virtual"})
-CONTROL_REQUIRED = "Install wavefront-engine[h6870] to enable the H6870 driver"
+CONTROL_REQUIRED = "Install wavefront-engine[h6870] to enable the Govee LAN drivers"
 
 
 def configured_builtins(value: Any) -> list[str]:
@@ -38,7 +40,7 @@ def configured_builtins(value: Any) -> list[str]:
 
 def installation_hint(name: str) -> str:
     """Only suggest installation when a built-in is missing from this environment."""
-    return f". {CONTROL_REQUIRED}" if name == "h6870" and not CONTROL_AVAILABLE else ""
+    return f". {CONTROL_REQUIRED}" if name in LAN_DRIVERS and not CONTROL_AVAILABLE else ""
 
 
 def copy_config(value: _T) -> _T:
@@ -82,6 +84,24 @@ def validate_device_metadata(row: dict[str, Any]) -> None:
         raise ValueError("Expected boolean reverse and top_down options")
 
 
+def _lan_options(row: dict[str, Any], driver: str) -> dict[str, Any]:
+    """The add-on supplies scalar fields. The public form sends nested options."""
+    allowed = LAN_OPTIONS.get(driver, set())
+    options = row.get("options", {})
+    _validate_options(options)
+    flat = {key: row[key] for key in allowed if key in row}
+    if options.keys() - allowed or options.keys() & flat.keys():
+        raise ValueError(f"Unknown or repeated {driver} option")
+    options = {**options, **flat}
+    if driver == "h6176":
+        rolls = options.get("rolls", 3)
+        if type(rolls) is not int or not 1 <= rolls <= 3:
+            raise ValueError("H6176 rolls must be 1, 2 or 3")
+        if type(options.get("gradient", False)) is not bool:
+            raise ValueError("Expected a boolean gradient")
+    return options
+
+
 def validate_device_entry(
     row: dict[str, Any], *, drivers: Container[str] = (),
 ) -> tuple[str, str]:
@@ -99,9 +119,9 @@ def validate_device_entry(
     if driver not in allowed:
         raise ValueError(f"Unknown device driver: {driver!r}{installation_hint(driver)}")
     device_id = row.get("device_id")
-    if driver in BUILTIN_DRIVERS and "options" in row:
-        raise ValueError("Only application drivers accept options")
-    if driver != "h6870":
+    if driver in BUILTIN_DRIVERS and driver not in LAN_OPTIONS and "options" in row:
+        raise ValueError(f"{driver} does not accept options")
+    if driver not in LAN_DRIVERS:
         if not isinstance(device_id, str) or not re.fullmatch(r"[a-z0-9](?:[a-z0-9_]{0,78}[a-z0-9])?", device_id):
             raise ValueError("Expected device_id with 1–80 lowercase ASCII letters, numbers or internal underscores")
         if driver != "virtual":
@@ -116,7 +136,14 @@ def validate_device_entry(
         if type(count) is not int or not 1 <= count <= 4096:
             raise ValueError("Virtual pixel_count must be an integer from 1 to 4096")
         return "virtual", device_id
-    return driver, validate_address(row)
+    address = validate_address(row)
+    if driver_for_sku(row.get("sku", driver)) != driver:
+        raise ValueError(f"SKU does not match the {driver} driver")
+    if any(key in row and key not in LAN_OPTIONS.get(driver, set())
+           for fields in LAN_OPTIONS.values() for key in fields):
+        raise ValueError(f"Unexpected LAN settings for {driver}")
+    _lan_options(row, driver)
+    return driver, address
 
 
 def _validate_options(value: Any) -> None:
@@ -140,15 +167,26 @@ def plan_inventory(
     for seed in seeds:
         seed_key = validate_device_entry(seed, drivers=drivers)
         if seed_key in configured:
-            if seed_key[0] == "h6870":
+            if seed_key[0] in LAN_DRIVERS:
                 raise ValueError(f"Duplicate physical IP: {seed_key[1]}")
             raise ValueError(f"Duplicate {seed_key[0]} device ID: {seed_key[1]}")
         configured[seed_key] = dict(seed)
     entries = []
     for row in saved:
+        # Before model filtering the first device was persisted without a
+        # driver, even for other SKUs. Recover known models before opening I/O.
+        if isinstance(row, dict) and "driver" not in row and "sku" in row:
+            model = driver_for_sku(row["sku"])
+            if model and model != "h6870":
+                row = {**row, "driver": model}
         saved_key = validate_device_entry(row, drivers=drivers)
         overrides = configured.pop(saved_key, {})
         entry = {**row, **{k: v for k, v in overrides.items() if v is not None}}
+        if saved_key[0] in LAN_OPTIONS:
+            model = saved_key[0]
+            for key in LAN_OPTIONS[model]:
+                entry.pop(key, None)
+            entry["options"] = {**_lan_options(row, model), **_lan_options(overrides, model)}
         if row.get("device_id"):
             entry["device_id"] = row["device_id"]
         entries.append(entry)
@@ -163,21 +201,22 @@ def plan_inventory(
     plan: list[DriverConfig] = []
     for row in entries:
         driver, key = validate_device_entry(row, drivers=drivers)
-        if driver != "h6870":
+        if driver not in LAN_DRIVERS:
             plan.append(_fixed_config(driver, key, row))
             continue
         device_id = row.get("device_id")
         if device_id and slugify_id(device_id) in used:
             raise ValueError(f"Duplicate device ID: {device_id}")
         cfg = physical_config(
-            key, device_id, row.get("name"), row.get("sku", "H6870"), used,
+            key, device_id, row.get("name"), row.get("sku", driver.upper()), used,
+            driver=driver, options=_lan_options(row, driver),
             reverse=row.get("reverse", False), turns=float(row.get("turns", 11.0)),
             top_down=row.get("top_down", False), hardware_id=row.get("hardware_id"),
         )
         used.add(cfg.device_id)
         plan.append(cfg)
     for cfg in plan:
-        if cfg.driver != "h6870":
+        if cfg.driver not in LAN_DRIVERS:
             if cfg.device_id in used:
                 raise ValueError(f"Duplicate device ID: {cfg.device_id}")
             used.add(cfg.device_id)
@@ -209,11 +248,12 @@ def _fixed_config(driver: str, device_id: str, row: dict[str, Any]) -> DriverCon
 def physical_config(
     ip: str, device_id: str | None, name: str | None, sku: str, used: Container[str], *,
     reverse: bool, turns: float, top_down: bool, hardware_id: str | None,
+    driver: str = "h6870", options: dict[str, Any] | None = None,
 ) -> DriverConfig:
-    resolved, suffix = resolve_identity(ip, device_id, used)
+    resolved, suffix = resolve_identity(ip, device_id, used, driver=driver)
     return DriverConfig(
-        "h6870", resolved, (name or f"Govee {sku} ({suffix.upper()})").strip()[:80], sku,
-        reverse=reverse, turns=turns, top_down=top_down, ip=ip, hardware_id=hardware_id,
+        driver, resolved, (name or f"Govee {sku} ({suffix.upper()})").strip()[:80], sku,
+        reverse=reverse, turns=turns, top_down=top_down, ip=ip, hardware_id=hardware_id, options=options or {},
     )
 
 
@@ -225,9 +265,11 @@ def inventory_entry(device: ManagedDevice) -> dict[str, Any]:
     }
     if device.driver_type == "virtual":
         row.update(driver="virtual", pixel_count=device.capabilities.pixel_count)
-    elif device.driver_type == "h6870":
+    elif device.driver_type in LAN_DRIVERS:
         # Rows predating driver selection have no driver field.
         row.update(ip=device.ip, hardware_id=device.hardware_id, sku=device.sku)
+        if device.driver_type != "h6870":
+            row.update(driver=device.driver_type, options=device._driver_options)
     else:
         row.update(driver=device.driver_type, options=device._driver_options)
     return row
@@ -237,7 +279,7 @@ def match_registration(
     cfg: DriverConfig, inventory: Iterable[ManagedDevice], *, require_new: bool,
 ) -> ManagedDevice | None:
     """Only LAN registrations support identifying an existing device by address."""
-    if cfg.driver != "h6870":
+    if cfg.driver not in LAN_DRIVERS:
         return None
     return match_lan_device(cfg, inventory, require_new=require_new)
 
@@ -247,10 +289,11 @@ def lan_registration(
 ) -> DriverConfig:
     """Legacy LAN adds and discovery treat device_id as a suggested name."""
     driver, address = validate_device_entry(row, drivers=drivers)
-    if driver != "h6870":
-        raise ValueError("Expected an H6870 device")
+    if driver not in LAN_DRIVERS:
+        raise ValueError("Expected an H6870 or another Govee LAN device")
     return physical_config(
-        address, row.get("device_id"), row.get("name"), row.get("sku", "H6870"), used,
+        address, row.get("device_id"), row.get("name"), row.get("sku", driver.upper()), used,
+        driver=driver, options=_lan_options(row, driver),
         reverse=row.get("reverse", False), turns=row.get("turns", 11.0),
         top_down=row.get("top_down", False), hardware_id=row.get("hardware_id"),
     )
@@ -263,13 +306,13 @@ def discovery_registration(
     if not isinstance(reply, Mapping) or reply.get("driver", driver) != driver:
         raise ValueError(f"Expected a {driver} registration")
     row = copy_config(dict(reply))
-    if driver == "h6870":
+    if driver in LAN_DRIVERS:
         sku = row.get("sku")
-        if not isinstance(sku, str) or (not sku.upper().startswith("H687") and devices):
+        if driver_for_sku(sku) != driver:
             return None
         identity = row.get("device_id")
         return lan_registration(
-            {"ip": row.get("ip"), "sku": sku, "device_id": identity, "hardware_id": identity},
+            {"driver": driver, "ip": row.get("ip"), "sku": sku, "device_id": identity, "hardware_id": identity},
             devices, drivers=drivers,
         )
 

@@ -239,13 +239,14 @@ class DriverRegistry:
     def _bind_builtin(
         self, name: str, factory: DriverFactory, validate: DriverValidator,
         *, label: str | None = None, discover: DriverDiscovery | None = None,
+        options: tuple[DriverOption, ...] = (),
     ) -> None:
         """Install a selected built-in on the engine's private registry copy."""
         if name not in self._builtins:
             raise ValueError(f"Disabled built-in driver: {name}")
         with self._lock:
             self._factories[name] = (factory, validate)
-            self._info[name] = DriverInfo(name, label or name, discover is not None, ())
+            self._info[name] = DriverInfo(name, label or name, discover is not None, options)
             if discover is not None:
                 self._discoverers = {name: discover, **self._discoverers}
 
@@ -260,7 +261,7 @@ class DriverRegistry:
 
     def _validate(self, config: DriverConfig) -> None:
         _, validate, fields = self._lookup(config.driver)
-        if config.driver not in self._builtins and fields is not None:
+        if fields is not None and (fields or config.driver not in self._builtins):
             if config.options.keys() - {field.name for field in fields}:
                 raise ValueError("Unknown driver option")
             for field in fields:

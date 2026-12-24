@@ -26,7 +26,9 @@ from . import member_commands
 from .member_commands import DisplayCommandError
 from .animations import EffectStyle, LocalAnimation, apply_style
 from .arbiter import SYNC_POLICIES, FrameSource
-from .camera_map import CalibrationConflictError, camera_metadata, decode_camera_map, encode_layouts, replay_path
+from .camera_map import (
+    CalibrationConflictError, camera_metadata, check_roll_coverage, decode_camera_map, encode_layouts, replay_path,
+)
 from .commands import MAX_CUSTOM_COLORS, normalize_command, resolve_stop
 from .config import atomic_write_json
 from .delivery import DirectSession, LiveSession, Output
@@ -1093,6 +1095,7 @@ class ManagedDisplay:
             # Captures are replaced by angle, never edited in place.
             captures = list(self._captures)
             layouts = tuple(d.calibration_layout() for d in devs)
+        check_roll_coverage(devs, captures)
         result = triangulate_captures(captures, count=sum(layout.pixel_count for layout in layouts), layouts=layouts)
         with self._state_lock:
             if revision != self._calibration_revision or layouts != tuple(d.calibration_layout() for d in devs):

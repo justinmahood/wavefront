@@ -186,7 +186,7 @@ class TestStrandHealth(unittest.TestCase):
         # Replay the H6870's two wake-up replies before the next display edit.
         self.client.get_status.return_value = {"onOff": 0}
         dev = self.manager._add_device("192.0.2.7")
-        with patch("wavefront._h6870_output.time") as clock:
+        with patch("wavefront._govee_lan_base.time") as clock:
             clock.monotonic.return_value = 0.0
             dev.apply_command({"kelvin": 3200, "brightness": 16})
             clock.sleep.assert_called_once_with(0.45)

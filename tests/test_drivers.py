@@ -21,6 +21,7 @@ class TestH6870Driver(unittest.TestCase):
         self.client = Mock(spec=GoveeLanClient)
         self.driver = H6870Driver(self.client, reverse=True)
         self.clock = self.enterContext(patch("wavefront._h6870_output.time"))
+        self.enterContext(patch("wavefront._govee_lan_base.time", self.clock))
         self.clock.monotonic.return_value = 0.0
         self.trace = Mock()
         self.trace.attach_mock(self.client, "lan")

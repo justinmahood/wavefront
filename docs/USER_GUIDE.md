@@ -27,11 +27,19 @@ If you have a Hue Bridge, [pair it and select lamps](HUE.md). For a strand or vi
 ### Connect an H6870
 
 1. Enable **LAN Control** for the strand in Govee Home. Stop other controllers sending it commands. If the strand already appears in Wavefront, skip to step 3.
-2. Open **Setup → Add lights**. If you see the Hue picker, select **Other devices**. Use **Discover LAN** in the top bar. To add by IP, choose **H6870 LAN** under **Add a device**, enter the strand's IPv4 address and select **Add Device**.
+2. Open **Setup → Add lights**. If you see the Hue picker, select **Other devices**. Use **Discover devices** (or **Discover LAN**) in the top bar. To add by IP, choose **H6870 LAN** under **Add a device**, enter the strand's IPv4 address and select **Add Device**.
 3. Return to **Wavefront → Control**. Select the strand by name, turn it on and lower the brightness. Choose **Color**, pick a swatch and tap **Set color**. The whole strand should match.
 4. For white light, open **Setup → Advanced controls**, set **White Temperature** between 2000 and 9000 K and choose **Apply White**. If another source takes over, [switch the strand to manual](#choose-a-live-input) while testing.
 
 [Strand missing or unavailable?](TROUBLESHOOTING.md#a-strand-is-missing-or-unavailable)
+
+### Connect an H6176 outdoor strip
+
+1. Enable **LAN Control** in Govee Home. In **Setup → Add lights**, choose **Discover devices** for a full three-roll kit. Discovery assumes 60 addressable pixels because the controller cannot report the number of attached rolls.
+2. For a shorter strip, choose **H6176 outdoor strip** under **Add a device** before discovery. Enter its IPv4 address and the number of 10 m rolls. Leave **Smooth transitions** off for crisp frames. If the device is already registered, set the roll count in the [startup configuration](API.md) and restart. Check display bindings and rescan after a length change.
+3. In **Control**, try a solid color, then start a moving effect. Each group of nine LEDs acts as one pixel. Use 20 pixels per roll for DDP or Art-Net. Reversal applies only to attached rolls.
+
+The strip uses LAN alone. Wavefront caps its rate at 30 FPS, scales brightness in the frame and restores the hardware level after release. When a scan sees no lights on a trailing roll, check for obstructions before changing the count. Onboard scenes are unavailable.
 
 ### Add a virtual tree
 

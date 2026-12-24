@@ -19,6 +19,29 @@ class CalibrationConflictError(ValueError):
     """The target layout or current control lease prevents calibration."""
 
 
+def check_roll_coverage(members: Sequence[Any], captures: Sequence[Mapping[str, Any]]) -> None:
+    """Use raw observations before a solver can fill an unobserved tail."""
+    if not any(member.driver_type == "h6176" for member in members):
+        return
+    seen = {point["index"] for capture in captures for point in capture.get("points", ())
+            if isinstance(point, Mapping) and type(point.get("index")) is int}
+    offset = 0
+    for member in members:
+        count = member.calibration_layout().address_count
+        if member.driver_type == "h6176":
+            visible = [not seen.isdisjoint(range(start, start + 20))
+                       for start in range(offset, offset + count, 20)]
+            if visible[0] and not visible[-1]:
+                rolls = len(visible) - visible[::-1].index(True)
+                if all(visible[:rolls]):
+                    raise ValueError(
+                        f"{member.name}: no detections after IC {rolls * 20 - 1}. "
+                        f"If only {rolls} roll(s) are connected, set rolls={rolls} and rescan. "
+                        "Otherwise bring the remaining lights into view. The saved map is unchanged."
+                    )
+        offset += count
+
+
 def replay_path(map_file: Path) -> Path:
     """Keep only the last finished live scan, independently of the active geometry."""
     return map_file.with_name(f"scan_{map_file.name}")

@@ -158,7 +158,7 @@ top-level registration `fields` and nested `options`. Use `name` as the submitte
 `driver`. Fields include a name, label, kind, required flag and optional inclusive
 integer bounds (`minimum` and `maximum`). A null `options` permits a JSON object
 subject to the host's validator. An empty list means no driver options. Omit
-`options` for built-ins. The catalog contains no device settings or credentials.
+`options` for drivers that expose an empty list. The catalog contains no device settings or credentials.
 Device capabilities come from the registered output and can vary by device.
 
 For a host running the [panel driver example](../apps/server/README.md#register-a-custom-driver), post
@@ -168,6 +168,8 @@ stable ID for application drivers. For virtual devices the server generates an I
 For an H6870, post `{"ip":"192.168.1.50"}` with the actual strand address.
 A matching address reuses the existing device and a supplied ID is a suggestion. The response includes `device` and `devices`. Driver options stay out
 of snapshots. Use public error messages in validators and keep secrets in the host.
+
+For an H6176 outdoor strip, post `{"driver":"h6176","ip":"192.0.2.8","options":{"rolls":1,"gradient":false}}` or put this object in the startup `devices` list. The defaults are three rolls and no smoothing. Keep the same IP when overriding a discovered configuration. The saved device ID is retained. An omitted driver denotes an H6870. Always specify the correct model for a manual address.
 
 For a discoverable driver, post its name (for example `{"driver":"h6870"}`) to `/api/discover` to scan just that provider, or send
 an empty body or `{}` to scan all enabled providers. An unsupported provider

@@ -11,6 +11,17 @@ if TYPE_CHECKING:
     from .registration import DriverConfig
 
 
+LAN_DRIVERS = frozenset({"h6870", "h6176"})
+
+
+def driver_for_sku(sku: object) -> str | None:
+    if not isinstance(sku, str):
+        return None
+    if sku.upper().startswith("H687"):
+        return "h6870"
+    return sku.lower() if sku.lower() in LAN_DRIVERS else None
+
+
 def slugify_id(raw: str) -> str:
     return "".join(ch.lower() if ch.isalnum() else "_" for ch in raw).strip("_")
 
@@ -32,18 +43,18 @@ def validate_address(row: dict[str, Any]) -> str:
         raise ValueError("Invalid device_id")
     ip = row.get("ip")
     if not isinstance(ip, str) or not ip.strip():
-        raise ValueError("ip is required for an H6870 device")
+        raise ValueError("ip is required for a Govee LAN device")
     addr = ipaddress.IPv4Address(ip.strip())
     if addr.is_multicast or addr.is_unspecified or addr.is_reserved:
         raise ValueError(f"Invalid IPv4 address: {ip!r}")
     return str(addr)
 
 
-def resolve_identity(ip: str, device_id: str | None, used: Container[str]) -> tuple[str, str]:
+def resolve_identity(ip: str, device_id: str | None, used: Container[str], *, driver: str = "h6870") -> tuple[str, str]:
     """Use the same ID allocation during inventory validation and registration."""
     raw = (device_id or ip).replace(":", "").replace(".", "")
     suffix = slugify_id(raw)[-4:].strip("_") or slugify_id(ip.replace(".", ""))[-4:]
-    stem = slugify_id(device_id or f"h6870_{suffix}")
+    stem = slugify_id(device_id or f"{driver}_{suffix}")
     candidate = stem
     if candidate in used:
         candidate = f"{stem}_{suffix}"
@@ -58,25 +69,28 @@ def validate_identities(entries: Iterable[dict[str, Any]]) -> None:
     addresses: set[str] = set()
     hardware_ids: set[str] = set()
     for entry in entries:
-        if entry.get("driver", "h6870") == "h6870":
+        if entry.get("driver", "h6870") in LAN_DRIVERS:
             address = entry["ip"].strip()
             if address in addresses:
                 raise ValueError(f"Duplicate physical IP: {address}")
             addresses.add(address)
             hardware_id = entry.get("hardware_id")
             if hardware_id is not None:
-                if hardware_id in hardware_ids:
+                if hardware_id.casefold() in hardware_ids:
                     raise ValueError(f"Duplicate hardware ID: {hardware_id}")
-                hardware_ids.add(hardware_id)
+                hardware_ids.add(hardware_id.casefold())
 
 
 def match_lan_device(
     cfg: DriverConfig, inventory: Iterable[ManagedDevice], *, require_new: bool,
 ) -> ManagedDevice | None:
     """A DHCP move follows a known hardware ID only into an unoccupied address."""
-    lan = [d for d in inventory if d.driver_type == "h6870"]
-    by_id = next((d for d in lan if cfg.hardware_id and d.hardware_id == cfg.hardware_id), None)
+    lan = [d for d in inventory if d.driver_type in LAN_DRIVERS]
+    by_id = next((d for d in lan if cfg.hardware_id and d.hardware_id
+                  and d.hardware_id.casefold() == cfg.hardware_id.casefold()), None)
     by_ip = next((d for d in lan if cfg.ip and d.ip == cfg.ip), None)
+    if any(d.driver_type != cfg.driver for d in (by_id, by_ip) if d is not None):
+        raise ValueError(f"Conflicting Govee model at {cfg.ip}")
     match = by_id or by_ip
     if require_new and match is not None:
         raise ValueError(f"LAN device already registered as {match.id}")

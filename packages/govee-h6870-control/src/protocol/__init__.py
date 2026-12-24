@@ -6,6 +6,7 @@ from .colors import PALETTES, RGB
 from .layout import LED_COUNT, RAZER_COUNT, map_250_to_243, razer_index_to_physical_250
 
 if TYPE_CHECKING:
+    from .h6176 import build_h6176_razer_frame, h6176_pixel_count, map_h6176_frame
     from .catalog import SceneCatalog, build_scene_frames
     from .lan import (
         CONTROL_PORT,
@@ -38,6 +39,7 @@ __all__ = [
     "build_ble_frame",
     "build_razer_arm",
     "build_razer_frame",
+    "build_h6176_razer_frame", "h6176_pixel_count", "map_h6176_frame",
     "build_scene_frames",
     "discover",
     "map_250_to_243",
@@ -52,6 +54,8 @@ def __getattr__(name: str):
     """Keep the shared palettes and pixel layout usable without loading network code."""
     if name in {"SceneCatalog", "build_scene_frames"}:
         from . import catalog as module
+    elif name in {"build_h6176_razer_frame", "h6176_pixel_count", "map_h6176_frame"}:
+        from . import h6176 as module
     elif name in __all__:
         from . import lan as module
     else:

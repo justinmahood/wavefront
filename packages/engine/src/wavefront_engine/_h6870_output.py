@@ -1,9 +1,9 @@
 """H6870 output and managed driver. Requires the control library."""
 
-import threading
 import time
 from typing import Any
 
+from ._govee_lan_base import GoveeLanDriver
 from ._legacy_calibration import LEGACY_LAYOUT as H6870_LAYOUT
 from .devices import DeviceCapabilities
 from .protocol import LED_COUNT, GoveeLanClient, build_scene_frames, map_250_to_243
@@ -47,104 +47,8 @@ class H6870Output:
         self.client.razer_colors(pixels)
 
 
-class H6870Driver(H6870Output):
+class H6870Driver(GoveeLanDriver, H6870Output):
     """Own a LAN client and the controller's stream mode for one strand."""
-
-    # A strand waking from off can accept power and brightness but ignore
-    # colorwc during startup. Leave normal, already-on edits on the fast path.
-    _SOLID_WAKE_DELAY = 0.45
-
-    def __init__(self, client: GoveeLanClient, *, reverse: bool = False) -> None:
-        super().__init__(client, reverse=reverse)
-        self._armed = False
-        self._power_lock = threading.Lock()
-        self._power_seq = 0
-        self._commanded_on: bool | None = None
-        self._observed_on: bool | None = None
-        self._solid_ready_at = float("-inf")
-
-    def read_status(self) -> dict[str, Any]:
-        with self._power_lock:
-            seq = self._power_seq
-        raw = self.client.get_status(timeout=1.0)
-        if not isinstance(raw, dict) or type(raw.get("onOff")) is not int or raw["onOff"] not in (0, 1):
-            raise ValueError("missing power status")
-        reported: dict[str, Any] = {"on": bool(raw["onOff"])}
-        # A coerced value (e.g. 20.9 -> 20) must not count as evidence for a resend.
-        if "brightness" in raw:
-            if type(raw["brightness"]) is not int or not 1 <= raw["brightness"] <= 100:
-                raise ValueError("invalid brightness")
-            reported["brightness"] = raw["brightness"]
-        if "colorTemInKelvin" in raw:
-            if type(raw["colorTemInKelvin"]) is not int or raw["colorTemInKelvin"] < 0:
-                raise ValueError("invalid white temperature")
-            reported["kelvin"] = raw["colorTemInKelvin"]
-        color = raw.get("color")
-        if color is not None:
-            if not isinstance(color, dict) or any(
-                type(color.get(c)) is not int or not 0 <= color[c] <= 255 for c in "rgb"
-            ):
-                raise ValueError("invalid color")
-            reported["rgb"] = [color[c] for c in "rgb"]
-        with self._power_lock:
-            # A poll can still report on just after a power-off. Wait for
-            # confirmation before trusting on again for solid color timing.
-            pending_off = self._commanded_on is False and self._observed_on is None
-            if seq == self._power_seq and not (pending_off and reported["on"]):
-                self._observed_on = reported["on"]
-        return reported
-
-    def update_address(self, address: str) -> None:
-        with self._power_lock:
-            self.client.ip = address
-            self._power_seq += 1
-            self._commanded_on = None
-            self._observed_on = None
-            self._solid_ready_at = float("-inf")
-
-    def set_power(self, on: bool) -> None:
-        self.client.set_power(on)
-        with self._power_lock:
-            self._power_seq += 1
-            # The newest observation since the last successful write takes
-            # precedence. A confirmed wake keeps its original deadline.
-            was_on = self._observed_on if self._observed_on is not None else self._commanded_on
-            if not on:
-                self._armed = False
-                self._solid_ready_at = float("-inf")
-            elif not was_on:
-                self._solid_ready_at = time.monotonic() + self._SOLID_WAKE_DELAY
-            self._commanded_on = bool(on)
-            self._observed_on = None
-
-    def set_brightness(self, brightness: int) -> None:
-        self.client.set_brightness(brightness)
-
-    def _prepare_solid(self, brightness: int | None) -> None:
-        self.stop_stream()
-        self.set_power(True)
-        with self._power_lock:
-            delay = max(0.03, self._solid_ready_at - time.monotonic())
-        time.sleep(delay)
-        if brightness is not None:
-            self.client.set_brightness(brightness)
-            time.sleep(0.02)
-
-    def set_rgb(self, rgb: RGB, *, brightness: int | None = None) -> None:
-        self._prepare_solid(brightness)
-        self.client.set_color(*rgb, kelvin=0)
-
-    def set_white(self, kelvin: int, *, brightness: int | None = None) -> None:
-        self._prepare_solid(brightness)
-        self.client.set_color(0, 0, 0, kelvin=kelvin)
-
-    def resend_color(self, rgb: RGB, *, kelvin: int) -> bool:
-        """Repeat only colorwc on an awake strand, without changing power or stream mode."""
-        with self._power_lock:
-            if self._armed or self._observed_on is not True:
-                return False
-        self.client.set_color(*rgb, kelvin=kelvin)
-        return True
 
     def play_scene(self, scene: dict[str, Any], *, speed: int, colors: list[RGB]) -> None:
         customizable = scene.get("customizable")
@@ -198,6 +102,3 @@ class H6870Driver(H6870Output):
         if pattern:
             time.sleep(0.012)
             self.client.razer_colors(frame)
-
-    def close(self) -> None:
-        self.client.close()

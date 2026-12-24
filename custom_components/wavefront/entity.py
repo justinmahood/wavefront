@@ -121,7 +121,7 @@ class WavefrontDisplayEntity(_WavefrontEntity):
             driver = row.get("driver", "h6870")
             metadata = (self._client.drivers or {}).get(driver, {})
             label = "Govee H6870" if driver == "h6870" else metadata.get("label", driver)
-            manufacturer = {"virtual": "Wavefront", "h6870": "Govee"}.get(driver)
+            manufacturer = {"virtual": "Wavefront", "h6870": "Govee", "h6176": "Govee"}.get(driver)
             model = row.get("sku") or ("H6870" if driver == "h6870" else label)
             if model == driver:
                 model = label
