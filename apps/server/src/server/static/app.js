@@ -144,7 +144,7 @@
   }
 
   function deviceLabel(d) {
-    if (!d.driver || ['h6870', 'h6176'].includes(d.driver)) return d.ip || d.sku || 'H6870';
+    if (!d.driver || ['h6870', 'h6176', 'h70b6'].includes(d.driver)) return d.ip || d.sku || 'H6870';
     const driver = driverSetup.lookup(d.driver);
     return `${driver?.label || d.sku || d.driver} · ${capabilities(d).pixel_count} pixels`;
   }
@@ -508,7 +508,7 @@
       ['Device', d.name],
       ['Driver', driverLabel],
       ...(d.sku && d.sku !== d.driver && d.sku !== driverLabel ? [['Model / SKU', d.sku]] : []),
-      ...(d.ip ? [['LAN Address', !d.driver || ['h6870', 'h6176'].includes(d.driver) ? `${d.ip}:4003` : d.ip]] : []),
+      ...(d.ip ? [['LAN Address', !d.driver || ['h6870', 'h6176', 'h70b6'].includes(d.driver) ? `${d.ip}:4003` : d.ip]] : []),
       ['LEDs', countLabel],
       ['3D Geometry', d.has_camera_map ? 'Calibrated Camera 3D' : layoutLabel(d) || 'Parametric Cone Spiral'],
       ...(caps.status_readback ? [

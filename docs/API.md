@@ -171,6 +171,8 @@ of snapshots. Use public error messages in validators and keep secrets in the ho
 
 For an H6176 outdoor strip, post `{"driver":"h6176","ip":"192.0.2.8","options":{"rolls":1,"gradient":false}}` or put this object in the startup `devices` list. The defaults are three rolls and no smoothing. Keep the same IP when overriding a discovered configuration. The saved device ID is retained. An omitted driver denotes an H6870. Always specify the correct model for a manual address.
 
+For an H70B6 curtain, use discovery or post `{"driver":"h70b6","ip":"192.0.2.32","options":{"ble_mac":"CA:12:34:56:78:90","gateway_host":"192.0.2.33","stream_mode":"matrix_png"}}`. Replace both addresses and the MAC. Only the curtain IP is needed for static control. Discovery supplies the MAC and looks up `wf-<lowercase MAC without colons>.local` by default. The supported `gateway_type` is `nimble`. The default `gateway_port` is 4050 (UDP), with TCP on the next port. The default `stream_mode` is `fast_6zone`. A manually configured MAC must match discovery. To change options on an existing device, set them in the startup configuration and restart.
+
 For a discoverable driver, post its name (for example `{"driver":"h6870"}`) to `/api/discover` to scan just that provider, or send
 an empty body or `{}` to scan all enabled providers. An unsupported provider
 returns HTTP 400 without scanning. The response includes the complete inventory,

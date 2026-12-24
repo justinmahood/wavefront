@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from .registration import DriverConfig
 
 
-LAN_DRIVERS = frozenset({"h6870", "h6176"})
+LAN_DRIVERS = frozenset({"h6870", "h6176", "h70b6"})
 
 
 def driver_for_sku(sku: object) -> str | None:

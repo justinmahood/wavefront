@@ -31,7 +31,7 @@ Set these options on the app's **Configuration** tab.
 | `default_fps` | int (`5..50`) | `30` | Default real-time streaming frame rate for new strands. |
 | `max_fps` | int (`10..50`) | `50` | Cap on the frame rate sent to the strand. |
 | `auto_discover` | bool | `true` | Run LAN UDP discovery (`4001/4002`) at startup. |
-| `builtin_drivers` | list | `[h6870, h6176, virtual]` | Enable these device types for startup, registration and discovery. |
+| `builtin_drivers` | list | `[h6870, h6176, h70b6, virtual]` | Enable these device types for startup, registration and discovery. |
 | `sendspin_enabled` | bool | `true` | Enable the Music Assistant Sendspin visualizer client. |
 | `sendspin_url` | string | `ws://localhost:8927/sendspin` | Music Assistant Sendspin WebSocket URL. |
 | `sendspin_name` | string | `Christmas Tree Lights` | Display name shown in Music Assistant when paired. |
@@ -52,6 +52,19 @@ devices:
     ip: "192.0.2.8"
     rolls: 1
     gradient: false
+```
+
+### H70B6 curtain
+
+Enable LAN Control and include `h70b6` in `builtin_drivers`. Discovery provides static control and derives the BLE address. Live effects require a [dedicated NimBLE gateway](https://github.com/justinmahood/wavefront/tree/main/gateway/h70b6). Replace the example curtain IP, BLE address and gateway IP below. Use `matrix_png` for 30 × 32 images at up to 4 FPS, or keep the default six bands at up to 30 FPS.
+
+```yaml
+devices:
+  - driver: h70b6
+    ip: 192.0.2.32
+    ble_mac: "CA:12:34:56:78:90"
+    gateway_host: 192.0.2.33
+    stream_mode: fast_6zone
 ```
 
 ### Virtual device

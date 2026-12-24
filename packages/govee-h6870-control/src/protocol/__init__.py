@@ -6,6 +6,7 @@ from .colors import PALETTES, RGB
 from .layout import LED_COUNT, RAZER_COUNT, map_250_to_243, razer_index_to_physical_250
 
 if TYPE_CHECKING:
+    from .h70b6 import CANVAS_SWAP, H70B6BleTransport, NimbleGateway, curtain_mac, curtain_png, curtain_zones
     from .h6176 import build_h6176_razer_frame, h6176_pixel_count, map_h6176_frame
     from .catalog import SceneCatalog, build_scene_frames
     from .lan import (
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     )
 
 __all__ = [
+    "CANVAS_SWAP", "H70B6BleTransport", "NimbleGateway", "curtain_mac", "curtain_png", "curtain_zones",
     "CONTROL_PORT",
     "LED_COUNT",
     "LISTEN_PORT",
@@ -56,6 +58,8 @@ def __getattr__(name: str):
         from . import catalog as module
     elif name in {"build_h6176_razer_frame", "h6176_pixel_count", "map_h6176_frame"}:
         from . import h6176 as module
+    elif name in {"CANVAS_SWAP", "H70B6BleTransport", "NimbleGateway", "curtain_mac", "curtain_png", "curtain_zones"}:
+        from . import h70b6 as module
     elif name in __all__:
         from . import lan as module
     else:

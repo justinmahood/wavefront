@@ -21,7 +21,10 @@ if TYPE_CHECKING:
 _T = TypeVar("_T")
 # These names stay reserved even in virtual-only installations.
 BUILTIN_DRIVERS = LAN_DRIVERS | {"virtual"}
-LAN_OPTIONS = {"h6176": {"rolls", "gradient"}}
+LAN_OPTIONS = {
+    "h6176": {"rolls", "gradient"},
+    "h70b6": {"ble_mac", "gateway_host", "gateway_port", "gateway_type", "stream_mode"},
+}
 AVAILABLE_BUILTINS = BUILTIN_DRIVERS if CONTROL_AVAILABLE else frozenset({"virtual"})
 CONTROL_REQUIRED = "Install wavefront-engine[h6870] to enable the Govee LAN drivers"
 
@@ -99,6 +102,21 @@ def _lan_options(row: dict[str, Any], driver: str) -> dict[str, Any]:
             raise ValueError("H6176 rolls must be 1, 2 or 3")
         if type(options.get("gradient", False)) is not bool:
             raise ValueError("Expected a boolean gradient")
+    if driver == "h70b6":
+        if options.get("stream_mode", "fast_6zone") not in ("fast_6zone", "matrix_png"):
+            raise ValueError("Choose fast_6zone or matrix_png")
+        if options.get("gateway_type", "nimble") != "nimble":
+            raise ValueError("Only the NimBLE curtain gateway is supported")
+        port = options.get("gateway_port", 4050)
+        if type(port) is not int or not 1 <= port <= 65534:
+            raise ValueError("Expected a gateway_port from 1 to 65534")
+        host = options.get("gateway_host", "auto")
+        if not isinstance(host, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}", host):
+            raise ValueError("Expected a gateway hostname or IPv4 address")
+        if "ble_mac" in options and (not isinstance(options["ble_mac"], str) or not re.fullmatch(
+            r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", options["ble_mac"]
+        )):
+            raise ValueError("Expected ble_mac in AA:BB:CC:DD:EE:FF format")
     return options
 
 

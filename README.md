@@ -83,6 +83,7 @@ Wavefront’s drivers translate the same RGB effects for each lighting platform.
 | Lights | Capabilities |
 | --- | --- |
 | [Govee H6176 outdoor strip](docs/USER_GUIDE.md#connect-an-h6176-outdoor-strip) | Use local LAN control for 1–3 rolls. Stream 20, 40 or 60 RGB pixels, set solid colors or choose 2000–9000 K white. |
+| [Govee H70B6 curtain](docs/USER_GUIDE.md#connect-an-h70b6-curtain) (experimental) | Control color and white over LAN. A dedicated ESP32 gateway enables six live bands or full 30 × 32 PNG frames. |
 | [Govee H6870](docs/USER_GUIDE.md#connect-an-h6870) | Set RGB or 2000–9000 K white, play 161 scenes on the controller or stream effects over LAN. Send 250 RGB pixels per strand. Wavefront handles the [seven shared pairs](docs/PROTOCOL.md#datagram-size-and-pixel-mapping). |
 | [Philips Hue](docs/HUE.md) (experimental) | Choose compatible color bulbs and single-channel strips by name. Each light is one point. Wavefront manages Entertainment streaming on the Bridge. |
 | [Virtual RGB](docs/USER_GUIDE.md#add-a-virtual-tree) | Try layouts, effects and integrations with 1–4096 pixels per device. |

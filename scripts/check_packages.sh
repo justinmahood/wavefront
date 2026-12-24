@@ -177,7 +177,7 @@ assert "ManagedDevice" in engine.__all__
 assert engine.AudioState is AudioState
 assert engine.FrameOutput is FrameOutput
 assert engine.rendering.PALETTES is rendering.PALETTES
-assert engine.DriverRegistry().enabled_builtins == {"virtual", "h6870", "h6176"}
+assert engine.DriverRegistry().enabled_builtins == {"virtual", "h6870", "h6176", "h70b6"}
 assert hasattr(outputs, "H6870Driver")
 assert protocol.GoveeLanClient is control.GoveeLanClient
 assert protocol.PALETTES is control.PALETTES
@@ -245,7 +245,7 @@ import wavefront_bridges as bridges
 import wavefront_engine as engine
 
 assert find_spec("wavefront") is None
-assert engine.DriverRegistry().enabled_builtins == {"virtual", "h6870", "h6176"}
+assert engine.DriverRegistry().enabled_builtins == {"virtual", "h6870", "h6176", "h70b6"}
 assert bridges._bindings.EngineRuntime is engine.EngineRuntime
 PY
 bridges-env/bin/python -I -m unittest discover -s tests -p 'test_bridge_*.py'
@@ -425,7 +425,7 @@ shared = runtime_sources("wavefront") - {Path("engine/server.py")}
 standalone_sources = runtime_sources("wavefront-engine")
 assert shared == standalone_sources, shared ^ standalone_sources
 shared.update(Path(name) for name in (
-    "_async.py", "_h6870_output.py", "_govee_lan_base.py", "_h6176_output.py", "_legacy_calibration.py", "devices.py", "outputs.py",
+    "_async.py", "_h6870_output.py", "_govee_lan_base.py", "_h6176_output.py", "_h70b6_output.py", "_legacy_calibration.py", "devices.py", "outputs.py",
     "effects/calibration.py", "effects/mapper_sfm.py",
 ))
 # Each distribution has its own initializer. The public exports are checked above.
@@ -575,7 +575,7 @@ from wavefront import hue_control
 assert hue_area_control.__all__ == hue_control.__all__
 from wavefront import bridges as app_bridges, engine as app_engine, protocol as app_protocol
 
-assert engine.DriverRegistry().enabled_builtins == {"virtual", "h6870", "h6176"}
+assert engine.DriverRegistry().enabled_builtins == {"virtual", "h6870", "h6176", "h70b6"}
 assert protocol.SceneCatalog is control.SceneCatalog
 assert app_protocol.SceneCatalog is not control.SceneCatalog
 assert app_bridges._bindings.EngineRuntime is app_engine.EngineRuntime

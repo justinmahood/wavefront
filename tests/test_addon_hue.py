@@ -180,7 +180,7 @@ class TestAddonHue(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("H6870_HUE_AREA_ID", os.environ)
         app, = run.call_args.args
         async with TestClient(TestServer(app)) as client:
-            self.assertEqual({d.name for d in app[KEY_RUNTIME].drivers}, {"h6870", "h6176", "virtual", "hue_light"})
+            self.assertEqual({d.name for d in app[KEY_RUNTIME].drivers}, {"h6870", "h6176", "h70b6", "virtual", "hue_light"})
             info = await (await client.get("/api/info")).text()
             for private in (KEY.username, KEY.clientkey, KEY.host, str(self.private)):
                 self.assertNotIn(private, info)

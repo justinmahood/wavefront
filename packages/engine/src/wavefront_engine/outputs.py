@@ -9,6 +9,7 @@ from .devices import DeviceCapabilities, DisplayLayout
 from .rendering import Frame, RGB, VirtualOutput, check_frame_size
 
 if CONTROL_AVAILABLE:
+    from ._h70b6_output import H70B6Driver as H70B6Driver
     from ._h6176_output import H6176Driver as H6176Driver, H6176Output as H6176Output
     from ._h6870_output import (
         H6870_CAPABILITIES as H6870_CAPABILITIES,

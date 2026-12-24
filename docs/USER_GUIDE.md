@@ -41,6 +41,14 @@ If you have a Hue Bridge, [pair it and select lamps](HUE.md). For a strand or vi
 
 The strip uses LAN alone. Wavefront caps its rate at 30 FPS, scales brightness in the frame and restores the hardware level after release. When a scan sees no lights on a trailing roll, check for obstructions before changing the count. Onboard scenes are unavailable.
 
+### Connect an H70B6 curtain
+
+1. Enable **LAN Control** in Govee Home. Choose **Setup → Add lights → Discover devices**. Try a solid color or white from 2000 to 9000 K. These controls and status work without a gateway.
+2. For live effects, set up one [ESP32 curtain gateway](../gateway/h70b6/README.md) per curtain. Discovery uses the final six octets of the LAN hardware ID as the Bluetooth address. If your server cannot resolve local hostnames, set the gateway IP in the [startup configuration](API.md) and restart.
+3. Try a moving effect. The default `fast_6zone` mode averages each five-column band and caps delivery at 30 FPS. Choose `matrix_png` at registration for all 960 pixels at up to 4 FPS. A Space or DDP sender uses 960 pixels in either mode, starting at the top left and moving left to right across each row. **Reverse** mirrors rows horizontally.
+
+The fixed grid needs no camera scan. Gateway streaming is experimental. Onboard scenes and autonomous GIF loops are unavailable.
+
 ### Add a virtual tree
 
 Choose **Setup → Add lights → Virtual RGB**. If the Hue picker opens, choose **Other devices** first. Set **Pixels** to **500**, enter a name and select **Add Device**. Return to **Wavefront** and choose the new display. A virtual device supports 1–4096 RGB pixels, animations, Designer and spaces. It has no camera calibration, white temperature or onboard scenes.
