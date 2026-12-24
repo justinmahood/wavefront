@@ -20,6 +20,8 @@ The walkthroughs below use the earlier Home client at `/home`, where **Music** a
 
 Each device gets a display automatically. A **virtual display** is a layout you define in software. It can control real lights from several manufacturers. A **Virtual RGB device** simulates lights for testing.
 
+An automatic display shares its device’s name. In **Maps & devices → Displays**, choose **Edit** beside a single device, change its name and choose **Save**. Use **Map** to change light positions. If the device belongs to a combined display, open **Devices → Details** to rename the device separately.
+
 **Setup → Advanced controls** opens a second set of tabs for device settings, onboard scenes, speech and sync. Its **Control** tab acts directly on the device or display named in the top bar. Check that name before sending commands, especially if you came from a space or partial layout. Use **← Wavefront** to return.
 
 ## Connect your lights

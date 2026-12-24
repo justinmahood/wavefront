@@ -107,5 +107,5 @@ function workspaceTools() {
     const palettes = get('paletteChips');
     stream.append(palettes.previousElementSibling, palettes);
   }
-  return {page, tab, focus, target};
+  return {page, tab, focus, target, action: params.get('action')};
 }
