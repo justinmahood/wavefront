@@ -6,8 +6,8 @@ The app runs the engine and Web UI on your Home Assistant host. Use one engine f
 
 1. Review the [network ports](#network-ports). Keep the app on a trusted LAN. The direct API accepts commands without a login.
 2. Select **Start → Open Web UI**. Enable **Show in sidebar** for quick access.
-3. For an H6870, enable **LAN Control** in Govee Home. Open **Setup → Add lights**, then **Discover LAN** or enter the [strand IP](#static-devices-example). If the Hue picker opens, choose **Other devices**. You can also [add a virtual tree](#virtual-device).
-4. Return to **Wavefront → Control**. Select the display, turn it on, choose **Effects → Wave** and tap **Play on lights**. For [camera mapping](https://github.com/justinmahood/wavefront/blob/main/docs/MAPPING.md), use an HTTPS Home Assistant URL on your phone and set each strand to **Off (Manual)** under **Setup → Advanced controls → Music & External Sync** while scanning.
+3. For an H6870, enable **LAN Control** in Govee Home. Open **Maps & devices → Add lights**, then **Discover devices** or enter the [strand IP](#static-devices-example). If the Hue picker opens, choose **Other devices**. You can also [add a virtual tree](#virtual-device).
+4. Return to **Wavefront → Control**. Select the display, turn it on and choose **Effects → Wave**. Playback starts immediately. For [camera mapping](https://github.com/justinmahood/wavefront/blob/main/docs/MAPPING.md), use an HTTPS Home Assistant URL on your phone and set each strand to **Off (Manual)** under **Control → Live inputs** while scanning.
 
 For automations, install the integration through HACS, restart Home Assistant Core and add **Wavefront** under **Settings → Devices & services**. Use `http://localhost:8099` for this app on the same host or the engine's LAN address and port for a remote install. [Review upgrade notes](https://github.com/justinmahood/wavefront/blob/main/docs/HOME_ASSISTANT.md#upgrading-an-existing-installation) before replacing an existing installation.
 
@@ -17,7 +17,7 @@ Update from this app’s page in Home Assistant. Beta installations also receive
 
 ## Philips Hue
 
-[Pair your Hue Bridge](https://github.com/justinmahood/wavefront/blob/main/docs/HUE.md#home-assistant-app) once, then select **Setup → Add lights** to choose bulbs and strips by name. Keep keys out of the options below. Upgrades retain your pairing and retire old area registrations. Choose your individual lights again in Setup.
+[Pair your Hue Bridge](https://github.com/justinmahood/wavefront/blob/main/docs/HUE.md#home-assistant-app) once, then select **Maps & devices → Add lights** to choose bulbs and strips by name. Keep keys out of the options below. Upgrades retain your pairing and retire old area registrations. Choose your individual lights again in **Maps & devices**.
 
 ## Configuration Options
 
@@ -31,7 +31,7 @@ Set these options on the app's **Configuration** tab.
 | `default_fps` | int (`5..50`) | `30` | Default real-time streaming frame rate for new strands. |
 | `max_fps` | int (`10..50`) | `50` | Cap on the frame rate sent to the strand. |
 | `auto_discover` | bool | `true` | Run LAN UDP discovery (`4001/4002`) at startup. |
-| `builtin_drivers` | list | `[h6870, virtual]` | Enable these device types for startup, registration and discovery. |
+| `builtin_drivers` | list | `[h6870, h6176, virtual]` | Enable these device types for startup, registration and discovery. |
 | `sendspin_enabled` | bool | `true` | Enable the Music Assistant Sendspin visualizer client. |
 | `sendspin_url` | string | `ws://localhost:8927/sendspin` | Music Assistant Sendspin WebSocket URL. |
 | `sendspin_name` | string | `Christmas Tree Lights` | Display name shown in Music Assistant when paired. |
@@ -42,9 +42,21 @@ Set these options on the app's **Configuration** tab.
 | `wled_audiosync_port` | int (`0..65535`) | `11988` | WLED AudioReactive V2 UDP port (`0` to disable). |
 | `devices` | list | `[]` | Optional list of devices to load at startup. |
 
+### H6176 outdoor strip
+
+Enable LAN Control and include `h6176` in `builtin_drivers`. **Discover devices** adds the full 60-pixel kit. For one or two rolls, set the connected length under `devices` and restart. The IP should match the saved device. Each roll has 20 independently controlled groups.
+
+```yaml
+devices:
+  - driver: h6176
+    ip: "192.0.2.8"
+    rolls: 1
+    gradient: false
+```
+
 ### Virtual device
 
-Choose **Setup → Add lights → Virtual RGB**, enter a pixel count and choose **Add Device**. Under **Setup → Advanced controls**, select the virtual device to see the output strip. To configure it here instead, supply a stable lowercase ID and 1–4096 pixels. Omit the IP address. Set `auto_discover: false` to skip startup discovery. Set `builtin_drivers: [virtual]` to disable the Govee driver entirely. If a saved or configured device needs a disabled driver, startup stops and preserves the inventory. Re-enable that driver to resume.
+Choose **Maps & devices → Add lights → Virtual RGB**, enter a pixel count and choose **Add Device**. Select the virtual device in **Control** to see its output. To configure it here instead, supply a stable lowercase ID and 1–4096 pixels. Omit the IP address. Set `auto_discover: false` to skip startup discovery. Set `builtin_drivers: [virtual]` to disable the Govee driver entirely. If a saved or configured device needs a disabled driver, startup stops and preserves the inventory. Re-enable that driver to resume.
 
 ```yaml
 devices:
