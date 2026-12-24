@@ -123,6 +123,7 @@ Use `/api/devices/{id}` with a local device ID or `/api/displays/{id}/live` with
 | `POST /command` | Apply a [direct command](#light-commands). The response contains `device` or `display` according to the path. |
 | `GET /map`, `GET /xmodel` | Read coordinates or export an xLights model |
 | `GET /map/replay` | Download the last finished [live scan](#live-mapping) |
+| `POST /mapper/refit` | Reprocess the target’s saved structured-light scan with the selected geometry |
 | `POST /mapper/{pattern,capture,reset,solve}` | [Calibrate from fixed camera angles](PYTHON.md#calibrate-from-fixed-camera-angles) |
 | `POST /speech/arm` | Arm the speech visualizer or release it by token |
 
@@ -307,6 +308,10 @@ For an editable multi-output area, check `placement.fixture_scan` and `placement
 The draft includes the original `revision`, `captures_used` and `channels` in logical order. Each row has an index, accepted view count, ray angle in degrees, median reprojection error as a percentage of image height and either a local XYZ `point` or a null point with a reason. Keep previous positions for unresolved channels. After review use the [layout endpoint](#display-geometry) with the exact original revision. A new scan, cancel or disconnect releases the previous session. A manual command takes priority.
 
 For a saved space send `{"type":"start_space_scan","space_id":"…","revision":"…","reference":"display:tree","height_m":2.1}`. Use the space catalog revision and one member display ID. Measure its vertical span from the lowest to the highest light. The scan requires idle, complete outputs with distinct local positions. All members flash together. Finish returns a draft with `placements`, `quality` per display, `space_id` and the original revision. Preview and save with the ordinary space endpoints. Only placements change. Download the last observation set with `GET /api/spaces/{id}/scan`. Its `space_scan_v1` models use anonymous indices in membership order.
+
+For structured-light scans, pass an optional `geometry` of `tree`, `strip` or `plane` on the WebSocket `start` message, the fixed-angle `POST /mapper/solve` or `POST /mapper/refit`. Use the device or display base path above. Omit the field or send null for the [device default](MAPPING.md#choose-the-camera-geometry). The live `started` response includes the resolved geometry. For fixed captures, supply `aspect` (image width divided by height) when sending horizontal coordinates from −1 to 1 and vertical coordinates from 0 to 1. Omitting it preserves the units of the input coordinates. Tree calibration keeps its existing normalization.
+
+A refit reads the last local live scan, checks member order and calibration layouts, and saves only if the scan and active calibration are still current. It sends no light commands. A successful fit returns the map. The map and live scan export include `geometry` and `geometry_parameters`. Refit keeps the original scan and its capture settings. To override geometry offline, use `python -m scripts.replay_mapper scan.json --geometry plane --output plane.json`.
 
 The browser sends `{"type":"start","display_id":"display:tree"}` on `/ws/mapper`. Use the full display ID. The server replies with `started` and the codebook before forwarding timing and preview events. Send `keyframe` for each decoded view, `set_speed` to change the slot interval and `finish` to solve and save. A new `start` or `cancel` releases the previous scan before acknowledging the request. The [runtime session](../packages/engine/src/wavefront_engine/engine/live_calibration.py) owns the beacon timing, lease and map checks for both the WebSocket and embedded Python clients.
 

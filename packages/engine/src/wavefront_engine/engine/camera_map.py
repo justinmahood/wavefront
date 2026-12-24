@@ -9,14 +9,24 @@ from typing import Any, Mapping, Sequence
 
 from .._legacy_calibration import LEGACY_LAYOUT
 from ..devices import CalibrationLayout
+from ..effects.calibration import geometry_parameters
 from ..rendering import Point3D
 from ..rendering.geometry import pixel_spans
 
-_METADATA_KEYS = ("saved_at", "captures_used", "stats", "cameras", "method")
+_METADATA_KEYS = ("saved_at", "captures_used", "stats", "cameras", "method", "geometry", "geometry_parameters")
 
 
 class CalibrationConflictError(ValueError):
     """The target layout or current control lease prevents calibration."""
+
+
+def calibration_shape(members: Sequence[Any], requested: str | None) -> str:
+    """Choose one common frame for the target, independent of its address wiring."""
+    if requested is None:
+        kinds = {member.display_type for member in members}
+        return "strip" if kinds == {"strip"} else "plane" if kinds == {"area"} else "tree"
+    geometry_parameters(requested)
+    return requested
 
 
 def check_roll_coverage(members: Sequence[Any], captures: Sequence[Mapping[str, Any]]) -> None:

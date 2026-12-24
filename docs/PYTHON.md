@@ -401,6 +401,8 @@ async def capture(target, angle, detect):
     return await target.add_calibration_capture(angle, points)
 ```
 
+Choose the [mapping geometry](MAPPING.md#choose-the-camera-geometry) with `await target.solve_calibration(geometry="strip")` for fixed captures, or `async with target.live_calibration(geometry="plane") as scan` for live video. Omit `geometry` for the device default. Set `aspect=width / height` on `add_calibration_capture` for strip or plane fits with image coordinates. To refit a previous live scan and activate the new map, call `await target.refit_calibration(geometry="strip")`. This requires the original member and address order and does not flash the lights.
+
 Pass the angle in degrees, `u` from −1 at the left to 1 at the right and `v` from 0 at the bottom to 1 at the top. A repeat angle replaces the previous view. Inspect `(await target.map_info())["pending_captures"]` and use `await target.solve_calibration()` to save and activate the map. Use `await target.reset_calibration()` to clear pending views. Add `clear_saved=True` to also delete the saved map.
 
 ## Calibrate from live video

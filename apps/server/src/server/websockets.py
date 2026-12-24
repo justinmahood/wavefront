@@ -245,7 +245,8 @@ def attach_websockets(app: web.Application, runtime: EngineRuntime, bridges: Bri
                                 else:
                                     target = runtime.devices[str(payload.get("device_id") or "")]
                                 context = (target.fixture_scan(revision=payload.get("revision"), slot_ms=slot_ms)
-                                           if operation == "start_fixtures" else target.live_calibration(slot_ms=slot_ms))
+                                           if operation == "start_fixtures" else target.live_calibration(
+                                               slot_ms=slot_ms, geometry=payload.get("geometry")))
                             scan = await current.enter_async_context(context)
                             await send({"type": "started", **scan.info})
                             sender = asyncio.create_task(relay(scan), name="live-mapper-events")

@@ -6,6 +6,7 @@ Start with the default layout and preview **Wave** or **Rings**. If the effect t
 
 | What needs adjusting? | Where to start | What gets saved |
 | --- | --- | --- |
+| A strip or lights on a flat surface | [Choose the camera geometry](#choose-the-camera-geometry) | One map for the selected device or assembly |
 | LEDs on one tree | [Map a tree](#map-a-tree) | A map for the strand or the exact combination of strands |
 | Channels on one editable device | [Place by hand](#place-individual-lights) or [scan an area](#scan-an-area-with-your-phone) | Positions relative to that device |
 | Bulbs combined into a fixed display | [Edit the display](USER_GUIDE.md#choose-individual-pixels-or-make-a-fixed-copy) | Independent points in that layout |
@@ -13,11 +14,27 @@ Start with the default layout and preview **Wave** or **Rings**. If the effect t
 
 **Before scanning**, pause playback and stop external senders. Scans flash the lights in patterns. Choose a time when that won't disturb anyone. Open the Web UI over HTTPS on your phone and grant camera access. The browser decodes the video locally and sends light observations to the engine. Virtual lights have no physical signals for the camera to see.
 
+## Choose the camera geometry
+
+Open **Map** for a strand or **Map with camera** for a combined display. In **3D camera calibration**, choose a geometry before starting the scan. The selection applies to the whole target. With **Device default**, a group of strips uses Strip, a group of scannable areas uses Plane, and mixed or other strands use Tree. You can override the default for the way the lights are installed.
+
+| Geometry | What to capture | What gets saved |
+| --- | --- | --- |
+| Tree | Walk around the tree with overlapping views. | The existing trunk alignment and cylindrical interpolation. |
+| Strip | Follow the run from several angles. Include both ends of every strand. | The measured 3D path with straight interpolation across gaps of up to three pixels within one strand. |
+| Plane | Capture each light from multiple angles, including sideways views. | A best-fit plane that preserves the tilt and spacing. Narrow or uneven depth estimates can cause rejection. |
+
+For a **straight strip**, use the fixed-angle controls. A straight line alone gives a walking camera too little information to estimate depth reliably. One fixed view saves a flat projection. For depth, capture at least two distinct angles with overlapping views. Avoid looking straight along the strip. Keep the camera height, distance and zoom consistent. If the scanner flags an unseen H6176 roll, check for obstructions and [confirm the configured length](USER_GUIDE.md#connect-an-h6176-outdoor-strip) before rescanning.
+
+**Refit last scan** solves the last live scan with the selected geometry and replaces the active map on success. The original observations remain available. A changed member order or wiring, incomplete coverage or a failed fit leaves the existing map in place. For a separate copy, download the scan and run `python -m scripts.replay_mapper scan.json --geometry strip --output strip.json`. Old scans without a recorded geometry use Tree for offline replay.
+
+Editable area scans and Space placement have separate workflows below.
+
 ## Map a tree
 
 1. For multiple strands, [combine them](USER_GUIDE.md#combine-strands) before scanning. Choose **Off (Manual)** on each strand under **Setup → Advanced controls → Music & External Sync**. Leave power on.
 2. Return to **Wavefront → Setup**. For a single strand select **Map**. For a combined tree select **Edit → Map with camera**. Check the target in the top bar. A joint scan belongs to the combined display.
-3. Choose **Scan Tree in 3D**. Keep the tree in frame and walk slowly around it. Pause at each viewpoint. The same lights should stay visible as you move. White means the camera is reading, blue means it has seen a light once and green means it has located the light in 3D.
+3. Choose **Scan lights in 3D**. Keep the tree in frame and walk slowly around it. Pause at each viewpoint. The same lights should stay visible as you move. White means the camera is reading, blue means it has seen a light once and green means it has located the light in 3D.
 4. When **Done** becomes available, look for gaps before finishing. Move to another angle if a section still has many blue points. Tap **Done** to solve and save. If the solver rejects the scan, the previous map stays active.
 5. Inspect **Current 3D LED Map** from the front, side and top. Try **Rings** to check height and **Spin** to check the wrap. Restore the [live input setting](USER_GUIDE.md#choose-a-live-input) you want on each strand.
 

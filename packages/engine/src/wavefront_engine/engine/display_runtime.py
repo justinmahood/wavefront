@@ -27,7 +27,8 @@ from .member_commands import DisplayCommandError
 from .animations import EffectStyle, LocalAnimation, apply_style
 from .arbiter import SYNC_POLICIES, FrameSource
 from .camera_map import (
-    CalibrationConflictError, camera_metadata, check_roll_coverage, decode_camera_map, encode_layouts, replay_path,
+    CalibrationConflictError, calibration_shape, camera_metadata, check_roll_coverage, decode_camera_map,
+    encode_layouts, replay_path,
 )
 from .commands import MAX_CUSTOM_COLORS, normalize_command, resolve_stop
 from .config import atomic_write_json
@@ -1027,12 +1028,12 @@ class ManagedDisplay:
                 self._dispatch_parallel(devs, lambda _i, d: d.mapper_show_pattern("release", source=source))
             raise
 
-    def mapper_add_capture(self, angle_deg: float, points: list[dict[str, Any]]) -> int:
+    def mapper_add_capture(self, angle_deg: float, points: list[dict[str, Any]], *, aspect: float = 2.) -> int:
         with self._state_lock:
             if self.definition.output_map is not None:
                 raise ValueError("Use the layout editor to change a saved output map")
             self._captures = [c for c in self._captures if c["angle_deg"] != angle_deg]
-            self._captures.append({"angle_deg": angle_deg, "points": points})
+            self._captures.append({"angle_deg": angle_deg, "points": points, "aspect": aspect})
             self._calibration_revision += 1
             return len(self._captures)
 
@@ -1088,15 +1089,16 @@ class ManagedDisplay:
             self._on_change(self)
             return result
 
-    def mapper_solve(self) -> dict[str, Any]:
+    def mapper_solve(self, *, geometry: str | None = None) -> dict[str, Any]:
         with self._state_lock:
             devs = self.calibration_members()
             revision = self._calibration_revision
             # Captures are replaced by angle, never edited in place.
             captures = list(self._captures)
             layouts = tuple(d.calibration_layout() for d in devs)
+        shape = calibration_shape(devs, geometry)
         check_roll_coverage(devs, captures)
-        result = triangulate_captures(captures, count=sum(layout.pixel_count for layout in layouts), layouts=layouts)
+        result = triangulate_captures(captures, count=sum(layout.pixel_count for layout in layouts), layouts=layouts, shape=shape)
         with self._state_lock:
             if revision != self._calibration_revision or layouts != tuple(d.calibration_layout() for d in devs):
                 raise ValueError("Display calibration changed during solve. Start a new scan.")
@@ -1213,7 +1215,7 @@ class ManagedDisplay:
         pts = layout.points_3d()
         devs = layout.devices
         spans = pixel_spans(layout.sizes)
-        obs = self.definition.map_meta.get("observed_views") or []
+        obs = self.definition.camera_order(devs, self.definition.map_meta.get("observed_views") or [])
         leds = [
             {
                 "index": i,

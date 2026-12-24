@@ -758,13 +758,13 @@
         label = 'Camera jump · Move slowly and overlap views';
         phase = 'warning';
       } else if (curSlot < 0) {
-        label = 'Starting tree lights…';
+        label = 'Starting lights…';
         phase = 'arming';
       } else if (visibleLeds < Math.min(8, totalRazer) && seenAny === 0) {
-        label = 'Point camera at your tree';
+        label = 'Point the camera at the lights';
         phase = 'aim';
       } else if (keyframes < 1) {
-        label = 'Locking onto tree lights…';
+        label = 'Locating lights…';
         phase = 'locking';
       } else if (keyframes < 2) {
         label = `Locked ${seenAny} lights — move slowly to map depth`;
@@ -998,7 +998,7 @@
           }
           ws.send(JSON.stringify({
             type: fixtures ? 'start_fixtures' : 'start',
-            ...(fixtures ? { device_id: target.id, revision: target.revision } : { display_id: target.display_id }),
+            ...(fixtures ? { device_id: target.id, revision: target.revision } : { display_id: target.display_id, geometry: target.geometry }),
             slot_ms: curSlotMs,
           }));
         };

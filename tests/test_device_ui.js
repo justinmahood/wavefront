@@ -96,6 +96,10 @@ function installTransport(failInfo) {
       if (window.layoutDelay) await window.layoutDelay;
       return reply(saved);
     }
+    if (url.endsWith('/mapper/refit')) {
+      window.refitBody = JSON.parse(options.body);
+      return reply({ error: 'The previous map is unchanged' });
+    }
     if (url.endsWith('/map/replay')) return reply({ error: 'No saved scan' });
     if (url.endsWith('/map')) {
       const count = device.capabilities?.pixel_count ?? 250;
@@ -191,6 +195,13 @@ async function exerciseControls() {
     check(!byId('btnLiveStart').closest('.scan-hero').hidden &&
           byId('btnLiveStart').getClientRects().length > 0, 'Live scan restored');
     check(!byId('btnScanReplay').hidden, 'Missing scan download');
+    check(!byId('btnRefitScan').hidden, 'Missing refit action');
+    byId('scanGeometry').value = 'strip';
+    byId('scanGeometry').dispatchEvent(new Event('change'));
+    check(byId('geometryHint').textContent.includes('both ends'), 'Missing strip capture hint');
+    await byId('btnRefitScan').onclick();
+    check(window.refitBody.geometry === 'strip' && !byId('btnRefitScan').disabled &&
+      byId('liveScanStats').textContent.includes('unchanged'), 'Refit request and failure feedback');
     await byId('btnScanReplay').onclick();
     check(byId('liveScanStats').textContent === 'No saved scan', 'Missing replay feedback');
 

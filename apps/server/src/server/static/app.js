@@ -821,6 +821,7 @@
     }
     liveControls.hidden = tripodOnly;
     $('btnScanReplay').hidden = !canScan || tripodOnly;
+    $('btnRefitScan').hidden = !canScan || tripodOnly;
     $('btnUseCone').hidden = !canScan;
     $('btnUseCone').textContent = layoutLabel(d) ? 'Restore driver layout' : 'Revert to Cone Spiral';
     if (!canScan && video.srcObject) {
@@ -1692,6 +1693,8 @@
       d.member_ids, d.arrangement, d.offsets, d.display_type, d.turns, d.top_down, d.has_camera_map, d.has_joint_camera_map]) : '';
     if (key === mapTarget) return false;
     mapTarget = key;
+    $('scanGeometry').value = '';
+    updateGeometryHint(d);
     positionEditor.select(deviceApiBase(d));
     ++mapRequest;
     currentMapData = null;
@@ -1750,7 +1753,8 @@
     if (!m) return;
     const st = m.stats || {};
     const fit = window.describeMapFit?.(st);
-    const coverage = `2+ views: <strong>${st.multi_view_leds ?? '?'}</strong> · 1 view: <strong>${st.single_view_leds ?? '?'}</strong>` +
+    const coverage = (m.geometry ? `Geometry: <strong>${esc(m.geometry)}</strong> · ` : '') +
+      `2+ views: <strong>${st.multi_view_leds ?? '?'}</strong> · 1 view: <strong>${st.single_view_leds ?? '?'}</strong>` +
       ` · Interpolated: <strong>${st.interpolated_leds ?? '?'}</strong>` +
       (st.arc_deg != null ? ` · Arc: <strong>${st.arc_deg}°</strong>` : '') +
       (fit ? `<br>${esc(fit)}` : '');
@@ -2009,6 +2013,36 @@
     if (!d) return;
     window.open(relUrl(`${targetApiBase(d)}/map`), '_blank');
   };
+  function updateGeometryHint(d) {
+    const members = d?.member_ids?.map(id => devices.find(item => item.id === id)) || [d];
+    const shape = $('scanGeometry').value || (members.every(m => m?.display_type === 'strip') ? 'strip'
+      : members.every(m => m?.display_type === 'area') ? 'plane' : 'tree');
+    $('geometryHint').textContent = {
+      tree: 'Tree aligns the trunk and follows the wrap around it.',
+      strip: 'Strip keeps the measured path. Capture both ends from several angles. Use fixed angles for a straight run.',
+      plane: 'Plane fits a flat surface. Capture every light from several angles.',
+    }[shape];
+  }
+  $('scanGeometry').onchange = () => updateGeometryHint(currentDev());
+  $('btnRefitScan').onclick = async () => {
+    const d = currentDev();
+    if (!d || isCapturing || liveMapper?.isRunning()) return;
+    const base = targetApiBase(d);
+    const btn = $('btnRefitScan');
+    btn.disabled = true;
+    showLiveScanNotice('Fitting the last live scan…');
+    try {
+      const result = await api(`${base}/mapper/refit`, { geometry: $('scanGeometry').value || null });
+      if (!currentDev() || targetApiBase(currentDev()) !== base) return;
+      if (result.error) throw new Error(result.error);
+      showLiveScanNotice(`Saved ${result.geometry} map from the last scan.`, 'ok');
+      await loadCurrentMap();
+    } catch (error) {
+      if (currentDev() && targetApiBase(currentDev()) === base) showLiveScanNotice(error.message, 'warn');
+    } finally {
+      btn.disabled = false;
+    }
+  };
   $('btnScanReplay').onclick = async () => {
     const d = currentDev();
     if (!d) return;
@@ -2231,7 +2265,7 @@
       relWsUrl,
       getTarget: () => {
         const target = currentDev();
-        return target && { ...target, display_id: liveId(target) };
+        return target && { ...target, display_id: liveId(target), geometry: $('scanGeometry').value || undefined };
       },
       getThresh: () => parseInt($('liveThresh').value, 10) || 0,
       getSlotMs: () => parseInt($('liveSlotMs').value, 10) || 185,
@@ -2429,7 +2463,7 @@
       }
       if (!pts.length) throw new Error('No bulbs detected. Raise strand brightness or lower the threshold.');
       await mapperRequest('capture', {
-        angle_deg: ang,
+        angle_deg: ang, aspect: w / h,
         points: pts.map(({ index, u, v }) => ({ index, u, v })),
       });
       mlog(`Saved ${ang}°: ${pts.length} visible LEDs.`);
@@ -2470,7 +2504,7 @@
   $('btnSolve').onclick = async () => {
     const d = currentDev();
     if (!d) return;
-    const r = await api(`${targetApiBase(d)}/mapper/solve`, {});
+    const r = await api(`${targetApiBase(d)}/mapper/solve`, { geometry: $('scanGeometry').value || null });
     if (r.error) { mlog('Error: ' + r.error); return; }
     mlog('3D Map saved! ' + JSON.stringify(r.stats));
     loadCurrentMap();

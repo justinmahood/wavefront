@@ -32,7 +32,7 @@ from .driver_registry import DriverInfo, DriverRegistry
 from .display_runtime import ManagedDisplay
 from .member_commands import DisplayCommandError, dispatch
 from .inputs import AudioInput, AudioProviders, AudioSource, PixelInput
-from .live_calibration import FixtureScan, LiveCalibrationSession, read_replay
+from .live_calibration import FixtureScan, LiveCalibrationSession, read_replay, refit_scan
 from .maintenance import maintain_devices
 from .placement import LayoutConflictError
 from .playback import SpacePlayback
@@ -335,6 +335,11 @@ class RuntimeTarget:
         """Export the last finished live scan in its original address order."""
         return await self._run(read_replay)
 
+    async def refit_calibration(self, *, geometry: str | None = None) -> dict[str, Any]:
+        """Refit the last live scan for the current wiring, leaving its observations intact."""
+        self._engine.require_running()
+        return await refit_scan(self, geometry)
+
     async def show_calibration_pattern(
         self, mode: str, *, k: int = 0, arm: bool = False, session: str = "default",
     ) -> None:
@@ -358,10 +363,13 @@ class RuntimeTarget:
 
         await self._run(show)
 
-    async def add_calibration_capture(self, angle_deg: float, points: list[dict[str, Any]]) -> int:
+    async def add_calibration_capture(self, angle_deg: float, points: list[dict[str, Any]], *, aspect: float = 2.) -> int:
         """Replace the view at this angle and return the number of pending views."""
         self._engine.require_running()
         angle = _finite_number(angle_deg, "angle_deg")
+        aspect = _finite_number(aspect, "aspect")
+        if not 0.4 <= aspect <= 3:
+            raise ValueError("Expected a camera aspect ratio between 0.4 and 3")
         if not isinstance(points, list):
             raise ValueError("Expected a list of calibration points")
         observations = []
@@ -378,7 +386,7 @@ class RuntimeTarget:
                 "u": _finite_number(point.get("u"), "u"),
                 "v": _finite_number(point.get("v"), "v"),
             })
-        return await self._run(lambda target: target.mapper_add_capture(angle, observations))
+        return await self._run(lambda target: target.mapper_add_capture(angle, observations, aspect=aspect))
 
     async def reset_calibration(self, *, clear_saved: bool = False) -> None:
         """Discard pending captures and optionally delete the active camera map."""
@@ -393,14 +401,14 @@ class RuntimeTarget:
 
         await self._run(reset)
 
-    async def solve_calibration(self) -> dict[str, Any]:
+    async def solve_calibration(self, *, geometry: str | None = None) -> dict[str, Any]:
         """Triangulate pending captures and save the map if the scan is still current."""
         def solve() -> dict[str, Any]:
             # The solver locks its own snapshot and commit. An outer lock
             # would prevent edits from invalidating an in-progress solve.
             target = self._locked(lambda current: current)
             try:
-                return deepcopy(target.mapper_solve())
+                return deepcopy(target.mapper_solve(geometry=geometry))
             except (ValueError, OverflowError) as exc:
                 # Removal during triangulation expires the handle too.
                 self._locked(lambda _: None)
@@ -421,9 +429,9 @@ class RuntimeTarget:
         return await self._engine._call(export)
 
     @asynccontextmanager
-    async def live_calibration(self, *, slot_ms: float = 185) -> AsyncIterator[LiveCalibrationSession]:
+    async def live_calibration(self, *, slot_ms: float = 185, geometry: str | None = None) -> AsyncIterator[LiveCalibrationSession]:
         """Start a live camera scan. Leaving the context releases the original strands."""
-        scan = await LiveCalibrationSession._start(self, slot_ms)
+        scan = await LiveCalibrationSession._start(self, slot_ms, geometry)
         async with self._engine._track_scan(scan):
             yield scan
 
