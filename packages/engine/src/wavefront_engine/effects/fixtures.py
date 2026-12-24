@@ -52,6 +52,41 @@ def _align(fit: Reconstruction, ids: list[int], *, canonical_front: bool = True)
     }
 
 
+def solve_ceiling(frames: list[dict[str, Any]], count: int) -> dict[str, Any]:
+    """Project two matching patterns from a stationary upward-facing camera onto X/Y."""
+    if type(count) is not int or not 2 <= count <= MAX_FIXTURES:
+        raise ValueError(f"Ceiling scans support 2 to {MAX_FIXTURES} lights")
+    if len(frames) < 2:
+        raise ValueError("Keep the phone still for two patterns")
+    first, second = frames[-2:]
+    if first["aspect"] != second["aspect"] or first["burst"] >= second["burst"]:
+        raise ValueError("Keep the phone in the same orientation for two patterns")
+
+    def positions(frame: dict) -> dict[int, tuple[float, float]]:
+        # u spans [-1, 1], v spans [0, 1] upward. In a top view the
+        # top of an upward-facing camera image is the front (+Y).
+        return {p["index"]: (p["u"] * frame["aspect"] / 2, p["v"] - .5)
+                for p in frame["points"] if p["conf"] >= .9 and -1 <= p["u"] <= 1 and 0 <= p["v"] <= 1}
+
+    a, b = positions(first), positions(second)
+    matched = a.keys() & b.keys()
+    if matched != set(range(count)):
+        raise ValueError(f"Confirmed {len(matched)} of {count} lights. Keep every light in view.")
+    if any(math.dist(a[i], b[i]) > .025 for i in matched):
+        raise ValueError("The lights moved in the frame. Hold still for two patterns.")
+    points = [tuple((x + y) / 2 for x, y in zip(a[i], b[i])) for i in range(count)]
+    if any(math.dist(x, y) < .015 for x, y in combinations(points, 2)):
+        raise ValueError("Two lights overlap. Move closer and keep all lights in view.")
+    axes = list(zip(*points))
+    center = [(min(axis) + max(axis)) / 2 for axis in axes]
+    scale = max(max(axis) - min(axis) for axis in axes) / 2
+    channels = [
+        {"index": i, "views": 2, "point": [round((v - c) / scale, 5) for v, c in zip(point, center)] + [.5]}
+        for i, point in enumerate(points)
+    ]
+    return {"geometry": "plane", "channels": channels, "stats": {"measured": count}}
+
+
 def solve_fixture_keyframes(
     frames: list[dict[str, Any]], count: int, *, fast_preview: bool = False,
 ) -> dict[str, Any]:

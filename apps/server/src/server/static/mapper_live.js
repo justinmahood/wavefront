@@ -186,6 +186,46 @@
     return Math.round((lo + hi) / 2);
   }
 
+  // Ceiling diffusers can cover dozens of pixels, with a clipped white core.
+  // Track one intensity-weighted center per bright region and sample its colored halo.
+  function ceilingBlobs(data, w, h, mask) {
+    const n = w * h;
+    for (let i = 0; i < n; i++) {
+      const p = 4 * i, r = data[p], g = data[p + 1], b = data[p + 2];
+      const peak = Math.max(r, g, b);
+      mask[i] = peak >= 230 || (peak >= 120 && peak - Math.min(r, g, b) >= 55) ? peak : 0;
+    }
+    const blobs = [], stack = [];
+    for (let i = 0; i < n; i++) {
+      if (!mask[i]) continue;
+      let sx = 0, sy = 0, weight = 0, dR = 0, dG = 0, dB = 0, size = 0, peak = 0;
+      stack.push(i);
+      while (stack.length) {
+        const j = stack.pop(), v = mask[j];
+        if (!v) continue;
+        mask[j] = 0;
+        const x = j % w, y = Math.floor(j / w), p = 4 * j;
+        const white = Math.min(data[p], data[p + 1], data[p + 2]);
+        dR += data[p] - white;
+        dG += data[p + 1] - white;
+        dB += data[p + 2] - white;
+        peak = Math.max(peak, v);
+        sx += x * v * v;
+        sy += y * v * v;
+        weight += v * v;
+        size++;
+        if (x && mask[j - 1]) stack.push(j - 1);
+        if (x + 1 < w && mask[j + 1]) stack.push(j + 1);
+        if (mask[j - w]) stack.push(j - w);
+        if (mask[j + w]) stack.push(j + w);
+      }
+      if (size < 3 || size > n / 8 || Math.max(dR, dG, dB) < size * 12) continue;
+      blobs.push({ x: sx / weight, y: sy / weight, peak, score: peak * Math.min(1, size / 32),
+        dR: dR / size, dG: dG / size, dB: dB / size });
+    }
+    return blobs.sort((a, b) => b.score - a.score).slice(0, 480);
+  }
+
   function detectBlobs(data, w, h, manualThresh, lum = new Uint8Array(w * h)) {
     const n = w * h;
     for (let i = 0, p = 0; i < n; i++, p += 4) {
@@ -422,7 +462,7 @@
     // Fixture captures use the same optical tracker and synchronization,
     // while the server alone decides which channels have reliable depth.
     const fixtures = Boolean(opts.onDraft);
-    let measured = 0, guidance = '';
+    let measured = 0, guidance = '', ceiling = false;
     const lctx = liveCanvas.getContext('2d', { willReadFrequently: true });
     const grabCanvas = document.createElement('canvas');
     const gctx = grabCanvas.getContext('2d', { willReadFrequently: true });
@@ -480,7 +520,8 @@
 
     function updateTracksWithBlobs(blobs, now, w, h) {
       // Record global greenness across top saturated blobs (ignores white daylight background spots)
-      if (blobs.length >= 4) {
+      const syncCount = ceiling ? 2 : 4;
+      if (blobs.length >= syncCount) {
         let sumG = 0;
         let gCnt = 0;
         for (let i = 0; i < blobs.length; i++) {
@@ -492,7 +533,7 @@
             gCnt++;
           }
         }
-        if (gCnt >= 4) {
+        if (gCnt >= syncCount) {
           frameGreenness.push({ t: now, score: sumG / gCnt });
           const cutoffG = now - 6500;
           while (frameGreenness.length > 600 || (frameGreenness.length && frameGreenness[0].t < cutoffG)) {
@@ -713,7 +754,8 @@
       }
 
       const decoded = Array.from(bestByIndex.values());
-      if (decoded.length >= (fixtures ? 6 : Math.min(8, totalRazer))) {
+      if (ceiling) guidance = 'Detected ' + decoded.length + ' of ' + totalRazer + ' lights · Hold still';
+      if (decoded.length >= (ceiling ? 2 : fixtures ? 6 : Math.min(8, totalRazer))) {
         totalKeyframes++;
         lastKeyframeSentAt = now;
         flowAccumX = 0;
@@ -744,7 +786,7 @@
         const ready = measured > 0;
         const label = curSlot < 0 ? 'Connecting to lights…' : ready
           ? measured + ' of ' + totalRazer + ' positions ready'
-          : guidance || (seenAny ? 'Move sideways and keep the lights in view' : 'Hold still for the first pattern');
+          : guidance || (ceiling ? 'Hold still while the lights flash' : seenAny ? 'Move sideways and keep the lights in view' : 'Hold still for the first pattern');
         return { phase: ready ? 'ready' : 'scanning', label, pct: Math.round(100 * measured / totalRazer),
           ready, keyframes, seenAny, totalRazer, measured };
       }
@@ -895,7 +937,8 @@
       }
       gctx.drawImage(video, 0, 0, dw, dh);
       const imgData = gctx.getImageData(0, 0, dw, dh).data;
-      const blobs = detectBlobs(imgData, dw, dh, Number(getThresh?.()) || 0, luminance);
+      const blobs = ceiling ? ceilingBlobs(imgData, dw, dh, luminance) :
+        detectBlobs(imgData, dw, dh, Number(getThresh?.()) || 0, luminance);
       for (const b of blobs) {
         b.x = (b.x + 0.5) * w / dw;
         b.y = (b.y + 0.5) * h / dh;
@@ -973,7 +1016,8 @@
         flowAccumY = 0;
         lastKeyframeSentAt = 0;
         lastFrameSampleAt = 0;
-        detailLimit = 1920;
+        ceiling = fixtures && !!target.ceiling;
+        detailLimit = ceiling ? 480 : 1920;
         slowFrames = 0;
         curBurst = -1;
         curSlot = -1;
@@ -989,6 +1033,12 @@
         ws = new WebSocket(relWsUrl('./ws/mapper'));
         ws.onopen = () => {
           if (!running || !ws) return;
+          if (ceiling) {
+            ws.send(JSON.stringify({
+              type: 'start_ceiling_scan', display_id: target.id, revision: target.revision, slot_ms: curSlotMs,
+            }));
+            return;
+          }
           if (fixtures && target.space) {
             ws.send(JSON.stringify({
               type: 'start_space_scan', space_id: target.id, revision: target.revision,

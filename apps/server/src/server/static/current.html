@@ -287,6 +287,20 @@
       </div>
       <small id="scanDetail"></small>
     </section>
+    <section id="ceilingResult" hidden aria-label="Ceiling map">
+      <p id="ceilingStatus" role="status"></p>
+      <div id="ceilingPlan" hidden>
+        <small>Top view · Back</small>
+        <div id="ceilingFloor"></div>
+        <small>Front</small>
+        <ol id="ceilingLabels"></ol>
+      </div>
+      <div class="placement-row">
+        <button id="ceilingUndo">Undo</button>
+        <button id="ceilingRetry">Scan again</button>
+        <button id="ceilingDone">Done</button>
+      </div>
+    </section>
     <div id="scanTools" hidden>
       <p id="scanIntro"></p>
       <button id="scanOpen">Scan with phone</button>

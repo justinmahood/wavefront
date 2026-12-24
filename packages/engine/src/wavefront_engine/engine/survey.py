@@ -1,4 +1,4 @@
-"""A single timed beacon sequence across all the physical outputs of a saved space."""
+"""Synchronized optical beacons for displays and spaces spanning multiple devices."""
 
 from __future__ import annotations
 
@@ -12,12 +12,13 @@ from .._async import drain
 from .._legacy_calibration import calibration_layout_for
 from ..devices import CalibrationLayout
 from ..effects.beacons import RedBlueCodebook
+from ..effects.fixtures import solve_ceiling
 from ..effects.registration import Model, register_displays
 from ..rendering import RGB
 from ..rendering.geometry import SpaceTransform
 from .config import atomic_write_json
 from .device_manager import ManagedDevice
-from .displays import DisplayPlan
+from .displays import DisplayPlan, compile_plan
 from .live_calibration import FixtureScan, _validate_frames
 from .placement import LayoutConflictError
 
@@ -32,6 +33,23 @@ class Route:
     revision: int
     layout: CalibrationLayout
     codes: tuple[int, ...]
+
+
+def _bind_device(target: RuntimeTarget, count: int) -> tuple[ManagedDevice, int, CalibrationLayout, bool]:
+    device = target._target
+    assert isinstance(device, ManagedDevice)
+    with device._state_lock:
+        if device._closed or device._owner is not None or device.mode == "stream":
+            raise LayoutConflictError("Pause playback on every display before scanning")
+        stamp = device._control_revision
+        if device.capabilities.pixel_count != count:
+            raise LayoutConflictError("Display order changed. Reload before scanning.")
+        # Raw address groups are before reversal. Areas without raw
+        # wiring use logical order, just like a standalone fixture scan.
+        wiring = calibration_layout_for(device.capabilities)
+        layout = wiring or CalibrationLayout.one_to_one(count)
+        reverse = wiring is not None and device.reverse
+    return device, stamp, layout, reverse
 
 
 def bind(plan: DisplayPlan, targets: dict[str, RuntimeTarget]) -> tuple[list[Route], dict[str, Model]]:
@@ -53,19 +71,7 @@ def bind(plan: DisplayPlan, targets: dict[str, RuntimeTarget]) -> tuple[list[Rou
         if len(pairs) != count or device_id not in targets:
             raise ValueError("A space scan requires complete, available outputs")
         target = targets[device_id]
-        device = target._target
-        assert isinstance(device, ManagedDevice)
-        with device._state_lock:
-            if device._closed or device._owner is not None or device.mode == "stream":
-                raise LayoutConflictError("Pause playback on every display before scanning")
-            stamp = device._control_revision
-            if device.capabilities.pixel_count != count:
-                raise LayoutConflictError("Display order changed. Reload the space.")
-            # Raw address groups are before reversal. Areas without raw
-            # wiring use logical order, just like a standalone fixture scan.
-            wiring = calibration_layout_for(device.capabilities)
-            layout = wiring or CalibrationLayout.one_to_one(count)
-            reverse = wiring is not None and device.reverse
+        device, stamp, layout, reverse = _bind_device(target, count)
         slots = {slot: sample for sample, slot in pairs}
         codes = [0] * count
         for group in layout.addresses:
@@ -94,37 +100,14 @@ def replay_survey(data: dict) -> dict:
     return register_displays(_validate_frames(data["keyframes"], count), models, str(data["reference"]), data["height_m"])
 
 
-class SpaceSurvey(FixtureScan):
-    """Fit the existing local geometries. Only a later space edit may change placements."""
-
-    @classmethod
-    async def open(
-        cls, engine: EngineRuntime, space_id: str, revision: str, reference: str, height_m: float, slot_ms: float,
-    ) -> SpaceSurvey:
-        if not all(isinstance(key, str) and key for key in (space_id, revision, reference)):
-            raise ValueError("Choose a saved space and a reference display")
-        if type(height_m) not in (int, float) or not .01 <= height_m <= 1000:
-            raise ValueError("Enter the vertical distance between the lowest and highest lights in meters")
-        targets = dict(engine.devices)
-        plan = await engine.compile_space(space_id, revision=revision)
-        keys = [key for key, _ in plan.spans]
-        # The existing transforms must not bias the fitted transforms.
-        local = await engine.compile_displays(keys)
-        routes, models = await engine._call(lambda: bind(local, targets))
-        if reference not in models or models[reference].height <= 1e-6:
-            raise ValueError("Choose a reference display with measurable height")
-        await engine.compile_space(space_id, revision=revision)
-        engine.require_running()
+class _RoutedScan(FixtureScan):
+    def __init__(self, name: str, routes: list[Route], revision: str, slot_ms: float) -> None:
+        routes[0].target._engine.require_running()
         layouts = tuple(r.layout for r in routes)
         book = RedBlueCodebook(sum(layout.address_count for layout in layouts))
-        scan = cls(routes[0].target, "Space", tuple(r.device for r in routes), revision, layouts, book, slot_ms)
-        scan._deadline = scan._loop.time() + 120
-        scan._routes = routes
-        scan._models = models
-        scan._space = space_id
-        scan._reference = reference
-        scan._height = float(height_m)
-        return scan
+        super().__init__(routes[0].target, name, tuple(r.device for r in routes), revision, layouts, book, slot_ms)
+        self._deadline = self._loop.time() + 120
+        self._routes = routes
 
     async def _write(self, frame: list[RGB], *, arm: bool = False, rearm: bool = False) -> None:
         if self._loop.time() >= self._deadline:
@@ -146,6 +129,81 @@ class SpaceSurvey(FixtureScan):
         for result in results:
             if isinstance(result, BaseException):
                 raise result
+
+
+class CeilingScan(_RoutedScan):
+    """Measure a fixed display of individual lamps from directly below."""
+
+    _minimum_points = 2
+
+    @classmethod
+    async def open(cls, engine: EngineRuntime, display_id: str, revision: str, slot_ms: float) -> CeilingScan:
+        if not isinstance(display_id, str) or not display_id or not isinstance(revision, str) or not revision:
+            raise ValueError("Choose a saved display and provide its catalog revision")
+        targets = dict(engine.devices)
+
+        def prepare() -> tuple[str, list[Route]]:
+            with engine._displays.snapshot() as catalog:
+                if catalog["revision"] != revision:
+                    raise LayoutConflictError("Display changed. Reload before scanning.")
+                item = next((d for d in catalog["items"] if d["id"] == display_id), None)
+                if not item or not item.get("ceiling_scan"):
+                    raise ValueError("Choose a saved display of two or more individual lights")
+                plan = compile_plan(catalog, [display_id])
+            routes = []
+            for key, count, pairs in plan.routes:
+                if key not in targets or count != 1 or len(pairs) != 1:
+                    raise LayoutConflictError("Lights changed. Reload before scanning.")
+                target = targets[key]
+                device, stamp, layout, _ = _bind_device(target, count)
+                # Optical codes follow saved output order, independent of bridge order.
+                routes.append(Route(target, device, stamp, layout, (pairs[0][0],)))
+            return item["name"], routes
+
+        name, routes = await engine._call(prepare)
+        scan = cls(name, routes, revision, slot_ms)
+        scan._display_id = display_id
+        return scan
+
+    async def _solve(self, *, preview: bool) -> dict:
+        return solve_ceiling(self._keyframes, self._led_count)
+
+    async def _finish(self, release: asyncio.Task[None]) -> dict:
+        await drain(release)
+        if self._error is not None:
+            raise self._error
+        plan = await self._target._engine.compile_displays([self._display_id])
+        if plan.revision != self._revision:
+            raise LayoutConflictError("Display changed. Reload before scanning.")
+        return {**await self._solve(preview=False), "revision": self._revision, "display_id": self._display_id}
+
+
+class SpaceSurvey(_RoutedScan):
+    """Fit the existing local geometries. Only a later space edit may change placements."""
+
+    @classmethod
+    async def open(
+        cls, engine: EngineRuntime, space_id: str, revision: str, reference: str, height_m: float, slot_ms: float,
+    ) -> SpaceSurvey:
+        if not all(isinstance(key, str) and key for key in (space_id, revision, reference)):
+            raise ValueError("Choose a saved space and a reference display")
+        if type(height_m) not in (int, float) or not .01 <= height_m <= 1000:
+            raise ValueError("Enter the vertical distance between the lowest and highest lights in meters")
+        targets = dict(engine.devices)
+        plan = await engine.compile_space(space_id, revision=revision)
+        keys = [key for key, _ in plan.spans]
+        # The existing transforms must not bias the fitted transforms.
+        local = await engine.compile_displays(keys)
+        routes, models = await engine._call(lambda: bind(local, targets))
+        if reference not in models or models[reference].height <= 1e-6:
+            raise ValueError("Choose a reference display with measurable height")
+        await engine.compile_space(space_id, revision=revision)
+        scan = cls("Space", routes, revision, slot_ms)
+        scan._models = models
+        scan._space = space_id
+        scan._reference = reference
+        scan._height = float(height_m)
+        return scan
 
     async def _solve(self, *, preview: bool) -> dict:
         return await asyncio.to_thread(register_displays, list(self._keyframes), self._models,

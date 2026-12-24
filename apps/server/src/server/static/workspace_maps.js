@@ -24,6 +24,14 @@ function createWorkspaceMaps(get, element, select, refresh) {
   async function configure(item, returnTo) {
     try {
       if (item.assembly) return display(item.id);
+      if (item.ceiling_scan) {
+        const catalog = await workspaceRequest('displays');
+        const row = catalog.displays.find(d => d.id === item.id);
+        if (!row || !catalog.items.some(d => d.id === item.id && d.ceiling_scan)) {
+          throw new Error('Lights changed. Reload before scanning.');
+        }
+        return placement.openCeiling(row, catalog);
+      }
       if (item.space) {
         const layout = await workspaceRequest('spaces/preview', {revision: data.revision, space_id: item.id});
         if (layout.outputs.some(o => o.selected !== o.total)) throw new Error('Space scanning needs every light on each device.');
@@ -68,7 +76,7 @@ function createWorkspaceMaps(get, element, select, refresh) {
       const fixed = item.source === 'saved';
       const edit = item.assembly ? () => configure(item) :
         fixed ? href('displays', item.id) : device && href('devices', item.id, 'edit');
-      const map = device?.layout_revision ? () => configure(item) : !fixed && href('mapper', item.id);
+      const map = item.ceiling_scan || device?.layout_revision ? () => configure(item) : !fixed && href('mapper', item.id);
       entry('displayList', item, count(item.count, 'light') + ' · ' + (item.missing ? 'Missing outputs' :
         item.assembly ? item.device_ids.length + ' strands' : fixed ? 'Saved layout' : 'Single device'), [
         ['Edit', edit], ['Map', map], ['Control', () => select(item.id)]]);

@@ -173,6 +173,7 @@ class LiveCalibrationSession:
     """Use a target's live_calibration context to start one scan on the runtime loop."""
 
     result_type = "saved"
+    _minimum_points = 6
 
     def __init__(
         self, target: RuntimeTarget, name: str, members: tuple[ManagedDevice, ...],
@@ -266,7 +267,7 @@ class LiveCalibrationSession:
     ) -> dict[str, Any] | None:
         """Return coverage for a usable view. Ignore incomplete or late detections."""
         self._target._engine.require_running()
-        if not self.active or not isinstance(points, list) or len(points) < 6:
+        if not self.active or not isinstance(points, list) or len(points) < self._minimum_points:
             return None
         if type(aspect) not in (float, int) or (burst is not None and type(burst) is not int):
             return None
@@ -277,7 +278,7 @@ class LiveCalibrationSession:
         except OverflowError:
             return None
         clean = _observations(points, self._codebook.count)
-        if len(clean) < 6:
+        if len(clean) < self._minimum_points:
             return None
         if burst is None:
             burst = self._keyframe_version

@@ -179,3 +179,73 @@ test('a full burst stays in camera coordinates across a resolution change and tw
     }
   }
 });
+
+test('two broad ceiling lights with clipped cores decode at a fixed angle, ignoring a static spot', () => {
+  const book = {scheme: 'rb_green_sync', slots: 14, total_frames: 15,
+    codewords: ['10000000011001', '01000000010101']};
+  let now = 0, slot = 0, tick, socket;
+  const sent = [], window = {};
+  const grab = {
+    drawImage() {},
+    getImageData(x, y, w, h) {
+      const data = new Uint8ClampedArray(w * h * 4);
+      for (const [i, word] of book.codewords.entries()) {
+        const channel = !slot ? 1 : word[slot - 1] === '1' ? 2 : 0;
+        const cx = w * (.25 + .5 * i) - .5, cy = h * (.75 - .5 * i) - .5;
+        for (let py = Math.ceil(cy - 14); py <= cy + 14; py++) {
+          for (let px = Math.ceil(cx - 14); px <= cx + 14; px++) {
+            const radius = Math.hypot(px - cx, py - cy);
+            if (radius > 14) continue;
+            const p = 4 * (w * py + px);
+            data[p + channel] = 247;
+            if (radius < 7) data[p] = data[p + 1] = data[p + 2] = 255;
+          }
+        }
+      }
+      spot(data, w, w / 2, h / 2, 0);
+      return {data};
+    },
+  };
+  const overlay = {clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}};
+  vm.runInNewContext(fs.readFileSync(script, 'utf8'), {
+    window, performance: {now: () => now},
+    document: {createElement: () => ({getContext: () => grab})},
+    requestAnimationFrame(fn) { tick = fn; return 1; },
+    cancelAnimationFrame() {},
+    WebSocket: class {
+      constructor() { socket = this; this.readyState = 1; }
+      send(data) { sent.push(JSON.parse(data)); }
+      close() {}
+    },
+  });
+  const mapper = window.createLiveVideoMapper({
+    video: {srcObject: {}, videoWidth: 720, videoHeight: 1280},
+    liveCanvas: {getContext: () => overlay},
+    getTarget: () => ({id: 'lights', ceiling: true, revision: 'rev', razer_count: 2}),
+    onDraft() {}, relWsUrl: path => path,
+  });
+  mapper.start();
+  socket.onopen();
+  const emit = data => socket.onmessage({data: JSON.stringify(data)});
+  emit({type: 'started', codebook: book, razer_count: 2});
+  for (let i = 0; i <= 32; i++) {
+    now = 1000 + 185 * i;
+    emit({type: 'slot', burst: Math.floor(i / 15), slot: i % 15});
+    if (!i) continue;
+    slot = (i - 1) % 15;
+    now += 40;
+    tick();
+  }
+  mapper.cancel();
+  const frames = sent.filter(m => m.type === 'keyframe');
+  assert.equal(frames.length, 2);
+  for (const frame of frames) {
+    assert.equal(frame.aspect, 9 / 16);
+    assert.equal(frame.points.length, 2);
+    for (const p of frame.points) {
+      assert.ok(Math.abs(p.u - (p.index - .5)) < .001);
+      assert.ok(Math.abs(p.v - (.25 + .5 * p.index)) < .001);
+      assert.equal(p.conf, 1);
+    }
+  }
+});
