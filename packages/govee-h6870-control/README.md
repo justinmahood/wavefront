@@ -1,10 +1,10 @@
-# Govee H6870 control
+# Govee H6870 and H6176 control
 
-Control a strand directly over the local network with Python 3.11 or later. LAN discovery, commands, streaming packets and the 161 onboard scenes use only the standard library. Bluetooth is optional.
+Control H6870 strands and H6176 outdoor strips over the local network with Python 3.11 or later. Discovery, LAN commands and streaming packets use only the standard library. The 161 onboard scenes and optional Bluetooth client are for the H6870.
 
 From this directory, install with `python -m pip install .` or `python -m pip install ".[ble]"` for the encrypted Bluetooth client in `govee_h6870_control.ble`.
 
-## Play a scene
+## Play an H6870 scene
 
 Enable LAN control on the strand and stop any other process streaming frames to it. Replace the example address with the controller's IP.
 
@@ -43,3 +43,20 @@ def stream(ip, timed_frames):
 ```
 
 For offline use, `build_razer_frame(map_250_to_243(frame))` returns the encoded bytes. `razer_index_to_physical_250(index)` gives the physical LEDs associated with a Razer pixel.
+
+## Encode an H6176 strip frame
+
+Use 20 RGB tuples per connected 10 m roll (1–3 rolls). The strip needs all 60 controller addresses even for a shorter run. This offline example reverses two rolls and pads the unused addresses with black.
+
+```python
+from govee_h6870_control import build_h6176_razer_frame, h6176_pixel_count, map_h6176_frame
+
+frame = [(0, 0, 0)] * h6176_pixel_count(2)
+frame[0] = (255, 0, 0)
+pixels = map_h6176_frame(frame, rolls=2, reverse=True)
+assert pixels[39] == (255, 0, 0) and pixels[40:] == [(0, 0, 0)] * 20
+packet = build_h6176_razer_frame(pixels, gradient=False)
+assert len(packet) == 187
+```
+
+Use Wavefront’s [H6176 driver](../../docs/STANDALONE.md#connect-an-h6176-outdoor-strip) for live output. It manages stream activation and release, brightness scaling and the 30 FPS limit.

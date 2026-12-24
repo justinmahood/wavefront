@@ -16,7 +16,7 @@ From a checkout, install all four projects together.
 python -m pip install ./packages/govee-h6870-control ./packages/rendering "./packages/engine[h6870]" ./packages/bridges
 ```
 
-An existing control installation still enables H6870 discovery by default.
+An existing control installation enables both H6870 and H6176 discovery by default.
 To restrict a host to virtual and custom drivers, pass
 `drivers=DriverRegistry(builtins=("virtual",))` to `EngineRuntime`.
 

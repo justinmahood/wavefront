@@ -23,7 +23,7 @@ Expect `tree 500 [10, 20, 30]`. The command sets the requested RGB value. The fr
 
 ### Play a wave and stop it
 
-Save this as `wave.py` and run `python wave.py` with the same server running. It uses the Python standard library. Watch the output strip in [Advanced controls](http://127.0.0.1:8099/advanced#control).
+Save this as `wave.py` and run `python wave.py` with the same server running. It uses the Python standard library. Watch **Virtual output** in [Control](http://127.0.0.1:8099/next?target=device%3Atree) or the output strip in the [advanced console](http://127.0.0.1:8099/advanced#control).
 
 ```python
 import json
@@ -170,12 +170,12 @@ For an H6870, post `{"ip":"192.168.1.50"}` with the actual strand address.
 A matching address reuses the existing device and a supplied ID is a suggestion. The response includes `device` and `devices`. Driver options stay out
 of snapshots. Use public error messages in validators and keep secrets in the host.
 
-For an H6176 outdoor strip, post `{"driver":"h6176","ip":"192.0.2.8","options":{"rolls":1,"gradient":false}}` or put this object in the startup `devices` list. The defaults are three rolls and no smoothing. Keep the same IP when overriding a discovered configuration. The saved device ID is retained. An omitted driver denotes an H6870. Always specify the correct model for a manual address.
+For an H6176 outdoor strip, post `{"driver":"h6176","ip":"192.0.2.8","options":{"rolls":1,"gradient":false}}` or put this object in the startup `devices` list. Use an integer `rolls` from 1 to 3 and a boolean `gradient`. Discovery assumes three rolls (60 logical pixels) and no smoothing. To change the length of an existing strip, [override the saved configuration at startup](STANDALONE.md#connect-an-h6176-outdoor-strip) with the same IP. The saved device ID is retained. An omitted driver denotes an H6870. Always specify the correct model for a manual address.
 
 For a discoverable driver, post its name (for example `{"driver":"h6870"}`) to `/api/discover` to scan just that provider, or send
 an empty body or `{}` to scan all enabled providers. An unsupported provider
 returns HTTP 400 without scanning. The response includes the complete inventory,
-including previously registered devices.
+including previously registered devices. The Govee drivers share a single LAN scan. A request for `{"driver":"h6176"}` registers only matching strips.
 
 ## Inventory and displays
 
@@ -333,7 +333,8 @@ Every configured display has a `display:<id>` key. Use the exact key returned by
 | `items` | All displays in a common format. This is the same list as `GET /api/spaces` → `displays`. |
 | `devices` | Automatic layouts named `device:<id>`. The arrays `outputs`, `points` and `labels` follow device frame order. An empty `outputs` array means the driver lacks stable bindings. |
 | `displays` | Whole-device assemblies and fixed layouts in render order. Assemblies carry `assembly` and any joint camera map. Fixed layouts carry zero-based `missing` indices for unresolved outputs. |
-| `preview_effects`, `preview_fps` | Available preview names and the playback rate of a preview clip. |
+| `preview_effects`, `preview_fps` | Built-in stream names and the frame rate of a preview clip. |
+| `playback_effects`, `wave_effect` | The stream names plus Wave. Use the returned `wave_effect` value for Wave. This combined list is `preview_effects` in `GET /api/spaces`. |
 
 Use `items` to build a picker. Each entry includes `id`, `name`, geometry `kind`, sample `count`, `source` (device, assembly or saved), `automatic`, ordered `device_ids`, a `missing` count and conflicting display IDs in `conflicts`. The `complete` flag means the display covers every output on the devices it uses. Automatic music requires complete coverage across its selection and permission from each device.
 
@@ -417,6 +418,8 @@ For both display and space preview and playback, use the same `style` object. Th
 ```json
 {"revision":"display-catalog-revision","effect":"3D: Double Helix","style":{"speed":65,"palette":"Winter Ice"}}
 ```
+
+Use the exact catalog names, including prefixes such as `3D: Collider`, `3D: Starfall` and `3D: Kaleidoscope`. To [compare hardware timing](USER_GUIDE.md#check-whether-displays-are-in-sync), start `Stream: Sync Beat` once across the whole selection. Its 60 BPM pulse and colors are fixed.
 
 `GET /api/spaces` also lists `stream_presets`. For saved Designer animations use the returned `id` as the effect. The ID changes when the definition changes. A running session keeps its original preset snapshots. Preset-defined colors take precedence over the fallback palette.
 
@@ -547,7 +550,7 @@ Live rows and display summaries expose effective `mode`, `effect`, `speed`, `pal
 
 Use `light_targets.primary` for the default controls. It lists complete display IDs and uncovered device IDs, with one default per identical set of outputs. `light_targets.spaces` lists optional groups with complete output coverage. Each has an `id` prefixed with `space:`, a name and local `member_ids`. Remove the prefix for `POST /api/spaces/{id}/command` and include `light_targets.revision` in the body. A stale revision returns 409.
 
-Replace the full inventory on each snapshot. For a `live_display_update`, upsert the `display` by full ID. For a `live_displays_update`, replace just the rows of the specified `scope` (device or assembly) with `live_displays`, even when empty. A `displays_update` still indicates a layout revision change. Replace `light_targets` whenever it appears on an event, including `spaces_update`.
+Replace the full inventory on each snapshot. For a `live_display_update`, upsert the `display` by full ID. For a `live_displays_update`, replace just the rows of the specified `scope` (device or assembly) with `live_displays`, even when empty. A `displays_update` still indicates a layout revision change. Replace `light_targets` whenever it appears on an event, including `spaces_update` and `space_tuning_update`.
 
 Connect to `ws://127.0.0.1:8099/ws` for the virtual demo. After the initial snapshot, send a JSON text message to change brightness.
 

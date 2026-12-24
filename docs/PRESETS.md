@@ -2,7 +2,7 @@
 
 [Documentation](README.md) / Designer
 
-Use **Create → Open Effect Designer** to build an effect from layers and preview it with synthetic or live audio. The engine stores presets in `<data_dir>/custom_effects.json`. For a shortcut to an existing effect with your favorite palette and speed, [save a look in the browser](USER_GUIDE.md#save-a-look).
+Use **Control → Designer** to build an effect from layers and preview it with synthetic or live audio. The engine stores presets in `<data_dir>/custom_effects.json`. For a shortcut to an existing effect with your favorite palette and speed, [save a look in the browser](USER_GUIDE.md#save-a-look).
 
 Try [a small preset you can import](EXTENDING.md#build-an-effect-in-designer). For a pattern that needs its own calculation at each point, [write a 2D or 3D effect in Python](EXTENDING.md#write-a-2d-or-3d-effect).
 
@@ -12,20 +12,20 @@ Try [a small preset you can import](EXTENDING.md#build-an-effect-in-designer). F
 
 ## Try a starter template
 
-1. Select a device or whole-device assembly in **Control**, then open **Create → Open Effect Designer**. Check the target in the top bar. Keep **Send Live to Tree** off to preview changes without driving the lights.
+1. Select a device or whole-device assembly in **Control**, then open **Designer**. Check the target in the top bar. Leave **Send live to** off to preview changes without driving the named lights.
 2. Choose **Northern Lights Sweep**. Toggle its sparkle layer off and on, then adjust its opacity to see how it changes the layers below. Try the front, side and top views on the **Live 3D Stage**.
 3. To try music without a speaker, choose **Cozy Holiday Beats** and switch the **Audio Test Bench** between **Beat Loop** and **Heavy Bass Drop**. Use **Manual Sliders** to isolate one audio input.
-4. Give the preset a unique name and choose its category. **Save Preset** stores it. **Save & Apply** also starts a stream for a stream or dual-purpose preset. For a music-only preset it selects the visualizer, which needs [live audio](USER_GUIDE.md#choose-a-live-input).
+4. Give the preset a unique name and choose its category. **Save Preset** stores it. **Save & use on** also starts a stream for a stream or dual-purpose preset. For a music-only preset it selects the visualizer, which needs [live audio](USER_GUIDE.md#choose-a-live-input).
 5. To share a preset, use **Export** to copy the JSON. On the other engine, choose **Import**, paste it, review the preview and save it.
 
-A running animation keeps the preset it started with. **Save Preset** updates the next start. Use **Save & Apply** to play your edits now.
+A running animation keeps the preset it started with. **Save Preset** updates the next start. Use **Save & use on** to play your edits now.
 
-To audition edits on the lights before saving, power on the target and enable **Send Live to Tree**. Turn that option off again to release the output. To make a copy of a saved effect, export it and import it as a new draft before renaming it. Changing the name of an existing preset and saving it updates that preset in place.
+To audition edits on the lights before saving, turn on the target in Control and choose **Send live to** in Designer. Check the name on the button. Choose **Stop sending to** to release the output. Switching targets also turns live output off. To make a copy of a saved effect, export it and import it as a new draft before renaming it. Changing the name of an existing preset and saving it updates that preset in place.
 
 | Designer category | JSON value | Where to use it |
 | --- | --- | --- |
-| 3D Stream | `stream` | **Control → Saved**, direct streams and the Home Assistant effect picker |
-| Music Visualizer | `music` | The device or assembly visualizer in Advanced controls and Home Assistant |
+| 3D Stream | `stream` | **Library → Saved looks**, direct streams and the Home Assistant effect picker |
+| Music Visualizer | `music` | The device or assembly visualizer in **Control → Live inputs** and Home Assistant |
 | Both (Stream + Music) | `both` | Both of the above |
 
 [Music Assistant destinations](USER_GUIDE.md#sync-a-display-or-space-to-music) have a separate choice of spatial visualizers. Saving a music preset leaves those destinations unchanged.

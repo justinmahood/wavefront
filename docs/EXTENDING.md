@@ -65,7 +65,7 @@ registry.register(
 Register the factory **before** creating the host. Its name selects the driver, while `device_id` identifies one physical device. Keep `validate_strip(config)` free of I/O. The engine validates saved options before opening connections and stores them in plain text, so keep credentials in the host.
 
 - **Embedded engine.** Start `EngineRuntime(config, drivers=registry)`. The example calls `await engine.add_device({"driver": "rgb_stream", "device_id": "desk", "options": {"pixels": 5}})`.
-- **Web UI.** Start the server with `create_app(config, drivers=registry)`. Follow the [runnable panel server example](../apps/server/README.md#register-a-custom-driver), check `GET /api/drivers` and open **Setup → Add lights**. Choose **Other devices** if the Hue picker opens.
+- **Web UI.** Start the server with `create_app(config, drivers=registry)`. Follow the [runnable panel server example](../apps/server/README.md#register-a-custom-driver), check `GET /api/drivers` and open **Maps & devices → Add lights**. Choose **Other devices** if the Hue picker opens.
 
 Supply the same registry on every restart. A saved device selects a registered factory by name. Saving JSON or installing the Home Assistant integration cannot load Python driver code.
 
@@ -91,7 +91,7 @@ Check a solid color, an asymmetric frame, reversal, brightness changes and clean
 
 ## Build an effect in Designer
 
-Select a device or whole-device assembly, then choose **Create → Open Effect Designer → Import**. Paste this preset to send two bands of color up a display.
+Select a device or whole-device assembly, then choose **Control → Designer → Import**. Paste this preset to send two bands of color up a display.
 
 ```json
 {
@@ -107,7 +107,7 @@ Select a device or whole-device assembly, then choose **Create → Open Effect D
 }
 ```
 
-Change **Axis** from `z` to `index`. The bands now follow the wiring order instead of the height of each light. Try `spiral` on a tree. Choose **Save Preset** to find it under **Control → Saved**, or **Export** to share the JSON. See [layers, blending and audio modulation](PRESETS.md#try-a-starter-template). To keep just the colors and speed of an existing effect, [save a look](USER_GUIDE.md#save-a-look).
+Change **Axis** from `z` to `index`. The bands now follow the wiring order instead of the height of each light. Try `spiral` on a tree. Choose **Save Preset** to find it under **Library → Saved looks**, or **Export** to share the JSON. See [layers, blending and audio modulation](PRESETS.md#try-a-starter-template). To keep just the colors and speed of an existing effect, [save a look](USER_GUIDE.md#save-a-look).
 
 ## Write a 2D or 3D effect
 
@@ -206,4 +206,4 @@ The built-in catalog is assembled when the engine imports the renderer. Adding P
    wavefront-server --config examples/virtual-tree.json
    ```
 
-4. In **Control → Effects → All effects**, try **Diagonal Sweep** and **Spherical Ripple** on **Living room tree**. Rotate the preview to compare the flat bands with the expanding shells. If a name is missing, check `preview_effects` in [the display catalog](API.md#logical-displays) and confirm the server restarted from the edited checkout.
+4. In **Library**, tap the magnifying glass and try **Diagonal Sweep** and **Spherical Ripple** on **Living room tree**. Rotate the preview to compare the flat bands with the expanding shells. If a name is missing, check `preview_effects` in [the display catalog](API.md#logical-displays) and confirm the server restarted from the edited checkout.

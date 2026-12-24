@@ -10,7 +10,7 @@ To extend the engine, [register your own driver](EXTENDING.md#add-a-driver) or [
 
 ## Run a virtual engine
 
-From the repository root, install the two local packages into a Python 3.11+ environment. The [engine installation guide](../packages/engine/README.md#installation) covers physical H6870 devices.
+From the repository root, install the two local packages into a Python 3.11+ environment. The [engine installation guide](../packages/engine/README.md#installation) covers H6870 strands and H6176 strips. The `h6870` extra supplies both drivers.
 
 ```bash
 python -m pip install ./packages/rendering ./packages/engine
@@ -289,9 +289,22 @@ clip = draft.preview("Wave · 1 m/s")
 
 `points` are now in meters and `transforms` follow `spans`. The synchronous clip renderer produces RGB bytes in memory. Use `asyncio.to_thread` for large previews on an event loop. See [placement and preview](API.md#place-and-preview-displays) for the wire format.
 
+### Tune a saved space
+
+Use the saved Space ID and catalog revision from the example above. [Facing angle, music sensitivity and smoothing](API.md#target-tuning) apply across effects without changing the layout, restarting playback or changing each member’s own settings.
+
+```python
+await engine.tune_space(
+    space_id, {"front_yaw_deg": 90, "music_sensitivity": 125, "music_smoothing": 35},
+    revision=saved["revision"],
+)
+```
+
+For a single device, use `await engine.devices["desk"].command({"front_yaw_deg": 90})`. A temporary selection with several displays uses default tuning.
+
 ## Play a display or space
 
-Insert this after [saving the space](#save-a-space) to send live frames to `desk` and `shelf` for ten seconds. You can also pass a temporary selection such as `{"display_ids": ["device:desk"]}`. A single display needs no saved space. Use the same `effect` and `speed_mps` with `plan.preview` to test it in memory first.
+Insert this after [saving the space](#save-a-space) to send live frames to `desk` and `shelf` for ten seconds. You can also pass a temporary selection such as `{"display_ids": ["device:desk"]}`. A single display needs no saved space. Use the same `effect` and `speed_mps` with `plan.preview` to test it in memory first. For a [timing check](USER_GUIDE.md#check-whether-displays-are-in-sync), use `effect="Stream: Sync Beat"` and omit `speed_mps`.
 
 ```python
 import asyncio
@@ -455,7 +468,7 @@ await engine.devices["desk"].command({"effect": preset["name"]})
 await engine.delete_preset(preset["id"])
 ```
 
-Use the saved ID to edit a preset. An omitted or empty string ID creates a new preset. The engine rejects duplicate display names and appends a numeric suffix if the derived ID is already in use. Explicit IDs must be strings containing an ASCII letter or digit. A null ID is invalid. Deleting a missing ID raises `KeyError`. Deleting, renaming or changing the category clears any selections that are no longer available, including suspended streams and saved power-on effects. Edits that keep the same display name and stream category update running renderers. Failed file writes leave the previous definitions in place.
+Use the saved ID to edit a preset. An omitted or empty string ID creates a new preset. The engine rejects duplicate display names and appends a numeric suffix if the derived ID is already in use. Explicit IDs must be strings containing an ASCII letter or digit. A null ID is invalid. Deleting a missing ID raises `KeyError`. Deleting, renaming or changing the category clears any selections that are no longer available, including suspended streams and saved power-on effects. A running animation keeps the preset snapshot it started with. Start the effect again to use the edited layers. Failed file writes leave the previous definitions in place.
 
 ## Preview a preset in Python
 

@@ -4,7 +4,7 @@ Develop each feature on a branch and merge it into `main` through a pull request
 
 Start with the [architecture overview](docs/ARCHITECTURE.md) for package boundaries or the [documentation index](docs/README.md) for user guides.
 
-To [add a driver](docs/EXTENDING.md#add-a-driver) or [write a 2D or 3D effect](docs/EXTENDING.md#write-a-2d-or-3d-effect), start with the [hardware-free examples](docs/EXTENDING.md#try-the-python-examples). The guide covers output mapping, registration and previewing a new effect in Control.
+To [add a driver](docs/EXTENDING.md#add-a-driver) or [write a 2D or 3D effect](docs/EXTENDING.md#write-a-2d-or-3d-effect), start with the [hardware-free examples](docs/EXTENDING.md#try-the-python-examples). The guide covers output mapping, registration and previewing a new effect in Library.
 
 ## Working on playback
 
@@ -91,14 +91,16 @@ For WLED performance changes, run `PYTHONPATH=. python scripts/benchmark_wled.py
 
 ### Replay a live scan
 
-In **3D Map & Setup**, select **Download last scan** after finishing a scan. Run the production solver from the repository root. The output path must be new. This runs offline and leaves the active map and lights alone.
+In **Maps & devices**, open **Map** for the device or **Edit → Map with camera** for an assembly. Select **Download last scan** after finishing a live scan. Run the production solver from the repository root. The output path must be new. This runs offline and leaves the active map and lights alone.
 
 ```sh
 PYTHONPATH=. python scripts/replay_mapper.py live-scan.json --output solved.json
 PYTHONPATH=. python scripts/replay_mapper.py solved.json --reference positions.json
 ```
 
-Use **Download scan** in Home to replay an area or space scan with the same `--output` command. Area results contain measured and unresolved channels. Space scans use anonymous display numbers in membership order and return placements and per-display fit errors. The independent pixel check below needs a wired tree map.
+To compare [geometries](docs/MAPPING.md#choose-the-camera-geometry), add `--geometry tree`, `--geometry strip` or `--geometry plane` to the first command and choose a new output file for each run. Without an override, replay uses the captured geometry or Tree for older scans.
+
+Use **Download scan** to replay an area or space scan with the same `--output` command. These scans use their own solvers and reject `--geometry`. Area results contain measured and unresolved channels. Space scans use anonymous display numbers in membership order and return placements and per-display fit errors. The independent pixel check below needs a wired tree map.
 
 For an independent check, measure lights from a fixed camera. Use one pixel location per zero-based raw controller address in original scan order across all strands. For example, the entry for address zero looks like `{"positions":{"0":{"x":140,"y":210}}}`. Include at least five addresses spread across the display, with enough depth variation to fit a camera after excluding any one address. Record a paired light once. The script averages the corresponding 3D coordinates.
 
@@ -170,7 +172,7 @@ tests check for unintended name collisions. Shared contract tests stay in
 - Keep device protocols, onboard scenes and physical pixel mapping in `packages/govee-h6870-control/src/protocol/`. Use relative imports within it and keep Bluetooth dependencies in `ble.py`.
 - Keep geometry, effects, audio features, preset rendering and logical frame interfaces in `packages/rendering/src/rendering/`. Use relative imports for its own modules. Derive frame length from the points. Keep its `colors.py` in sync with `protocol/colors.py`. Use `FrameOutput` for frame-only consumers.
 - Keep camera solvers in `packages/engine/src/wavefront_engine/effects/` and the historical map format in `packages/engine/src/wavefront_engine/_legacy_calibration.py`. Use the renderer directly for new effects. Audio acquisition belongs in bridges and preset persistence belongs in the engine.
-- Keep managed device contracts in `packages/engine/src/wavefront_engine/devices.py` and the public output imports in `packages/engine/src/wavefront_engine/outputs.py`. Keep the optional H6870 adapter in `packages/engine/src/wavefront_engine/_h6870_output.py`. In `packages/engine/src/wavefront_engine/engine/`, keep inventory validation in `registration.py`, application factory registration in `driver_registry.py` and built-in factories and catalog selection in `builtin_drivers.py`. Run `test_drivers.py`, `test_driver_registry.py` and `test_runtime_drivers.py` when changing controller sequencing, registration or lifecycle handling.
+- Keep managed device contracts in `packages/engine/src/wavefront_engine/devices.py` and the public output imports in `packages/engine/src/wavefront_engine/outputs.py`. Keep the Govee adapters in `packages/engine/src/wavefront_engine/` with shared LAN commands in `_govee_lan_base.py` and model-specific behavior in `_h6870_output.py` and `_h6176_output.py`. In `packages/engine/src/wavefront_engine/engine/`, keep inventory validation in `registration.py`, application factory registration in `driver_registry.py` and built-in factories and catalog selection in `builtin_drivers.py`. Run `test_drivers.py`, `test_h6176_driver.py`, `test_driver_registry.py` and `test_runtime_drivers.py` when changing controller sequencing, registration or lifecycle handling.
 - Keep direct-control tools and probes in [apps/cli](apps/cli/). The root `cli/` directory preserves script paths and module imports. Run `tests/test_cli_entrypoints.py` when moving an entry point.
 - Route server-mode frame sources through the device engine so bridges share the same arbitration policy.
 - Keep the aiohttp application, HTTP routes, WebSocket sessions and browser files in `apps/server/src/server/`. Use the public `wavefront.engine` exports. Keep `wavefront/engine/server.py` as a compatibility entry point and keep server dependencies out of headless imports.
