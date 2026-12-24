@@ -1116,7 +1116,7 @@ class TestEngineConsumer(unittest.IsolatedAsyncioTestCase):
         lan = {"ip": "192.0.2.1"}
         names = {"h6870", "panel"}
         if SceneCatalog is not None:
-            self.assertEqual(registry.enabled_builtins, {"virtual", "h6870", "h6176"})
+            self.assertEqual(registry.enabled_builtins, {"virtual", "h6870", "h6176", "h70b6"})
             self.assertEqual(engine.validate_device_entry(lan), ("h6870", lan["ip"]))
             self.assertEqual(engine.validate_device_entry(lan, drivers=names), ("h6870", lan["ip"]))
             return

@@ -70,12 +70,19 @@ class DisplayLayout:
     points: tuple[Point3D, ...]
     output_ids: tuple[str, ...] = ()
     labels: tuple[str, ...] = ()
+    # Fixed grids mirror each row horizontally instead of reversing top and bottom.
+    row_width: int | None = None
 
     def __post_init__(self) -> None:
         if self.kind not in ("point", "strip", "area"):
             raise ValueError("Expected a point, strip or area display")
         if not isinstance(self.points, (tuple, list)) or not self.points:
             raise ValueError("Expected an ordered, nonempty list of display points")
+        if self.row_width is not None and (
+            self.kind != "area" or self.output_ids or type(self.row_width) is not int
+            or self.row_width <= 0 or len(self.points) % self.row_width
+        ):
+            raise ValueError("Expected complete rows for a fixed grid")
         if self.kind == "point" and len(self.points) != 1:
             raise ValueError("A point display has exactly one position")
         points = []

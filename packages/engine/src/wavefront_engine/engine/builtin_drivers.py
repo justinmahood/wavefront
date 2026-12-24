@@ -17,7 +17,7 @@ from .recovery import RecoveryPolicy
 from .registration import CONTROL_REQUIRED, DriverConfig, validate_device_entry
 
 if CONTROL_AVAILABLE:
-    from ..outputs import H6176Driver, H6870Driver
+    from ..outputs import H6176Driver, H6870Driver, H70B6Driver
     from ..protocol import GoveeLanClient, SceneCatalog, discover
     from .h6870_recovery import plan_recovery
 
@@ -32,7 +32,7 @@ def _is_h6870(driver: DeviceDriver) -> bool:
 
 def readback_lock(driver: DeviceDriver) -> LockType:
     """Order reads and address changes for one device or a shared transport."""
-    if CONTROL_AVAILABLE and isinstance(driver, (H6870Driver, H6176Driver)):
+    if CONTROL_AVAILABLE and isinstance(driver, (H6870Driver, H6176Driver, H70B6Driver)):
         return _reply_lock
     shared = getattr(driver, "readback_lock", None)
     return shared if isinstance(shared, LockType) else threading.Lock()
@@ -59,11 +59,13 @@ def builtin_name(driver: DeviceDriver) -> str:
         return "virtual"
     if CONTROL_AVAILABLE and isinstance(driver, H6176Driver):
         return "h6176"
+    if CONTROL_AVAILABLE and isinstance(driver, H70B6Driver):
+        return "h70b6"
     return "h6870" if _is_h6870(driver) else "custom"
 
 
 def builtin_recovery(name: str, driver: DeviceDriver) -> RecoveryPolicy | None:
-    if name in LAN_DRIVERS and name == builtin_name(driver):
+    if name in ("h6870", "h6176") and name == builtin_name(driver):
         return plan_recovery
     return None
 
@@ -116,6 +118,12 @@ def bind_builtin_drivers(
     def h6176(config: DriverConfig) -> DeviceDriver:
         return H6176Driver(GoveeLanClient(config.ip), reverse=config.reverse, **config.options)
 
+    def h70b6(config: DriverConfig) -> DeviceDriver:
+        options = dict(config.options)
+        options.pop("gateway_type", None)
+        return H70B6Driver(GoveeLanClient(config.ip), reverse=config.reverse,
+                           hardware_id=config.hardware_id, **options)
+
     def virtual(config: DriverConfig) -> DeviceDriver:
         return VirtualDriver(config.options["pixel_count"], reverse=config.reverse)
 
@@ -127,6 +135,15 @@ def bind_builtin_drivers(
                               discover=_discover_lan, options=(
                                   DriverOption("rolls", "10 m rolls (default 3)", "integer", False, 1, 3),
                                   DriverOption("gradient", "Smooth transitions", "boolean", False),
+                              ))
+    if CONTROL_AVAILABLE and "h70b6" in drivers:
+        drivers._bind_builtin("h70b6", h70b6, _validate_builtin, label="H70B6 curtain",
+                              discover=_discover_lan, options=(
+                                  DriverOption("ble_mac", "Curtain BLE MAC (automatic on discovery)", required=False),
+                                  DriverOption("gateway_host", "Gateway IPv4 or hostname", required=False),
+                                  DriverOption("gateway_port", "Gateway UDP port (4050)", "integer", False, 1, 65534),
+                                  DriverOption("gateway_type", "Gateway type (nimble)", required=False),
+                                  DriverOption("stream_mode", "Mode (fast_6zone or matrix_png)", required=False),
                               ))
     if CONTROL_AVAILABLE and "h6870" in drivers:
         drivers._bind_builtin("h6870", h6870, _validate_builtin, label="H6870 LAN", discover=_discover_lan)

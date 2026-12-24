@@ -156,7 +156,7 @@ class ManagedDevice:
         self._state_lock = threading.RLock()
         self._published_state: dict[str, Any] | None = None
         self._io_lock = threading.Lock()
-        self._stream_pacer = FramePacer(max(5, min(self.max_fps, int(default_fps))))
+        self._stream_pacer = FramePacer(min(self.max_fps, max(5, int(default_fps))))
         self._stream_thread: threading.Thread | None = None
         self._stream_status = StreamStatus()
         self._stream_style: EffectStyle | None = None
@@ -295,6 +295,9 @@ class ManagedDevice:
             return self._placement.points(self.reverse)
         layout = self.capabilities.display_layout
         if layout is not None:
+            if self.reverse and (width := layout.row_width):
+                return [point for start in range(0, len(layout.points), width)
+                        for point in reversed(layout.points[start:start + width])]
             return list(reversed(layout.points)) if self.reverse else list(layout.points)
         return generate_cone_spiral(self._output.pixel_count, turns=self.turns, top_down=self.top_down)
 
@@ -581,7 +584,7 @@ class ManagedDevice:
     @stream_fps.setter
     @serialized
     def stream_fps(self, value: int) -> None:
-        self._stream_pacer.fps = max(5, min(self.max_fps, int(value)))
+        self._stream_pacer.fps = min(self.max_fps, max(5, int(value)))
 
     def _stop_stream(self) -> None:
         if self._stream_thread is threading.current_thread():
@@ -2176,6 +2179,8 @@ class DeviceManager:
                             if persist:
                                 self._save_inventory(self._inventory, updated=existing, hardware_id=cfg.hardware_id)
                             existing.hardware_id = cfg.hardware_id
+                            if cfg.driver == "h70b6":
+                                existing._output.identify(cfg.hardware_id)
                             # Discovery can change stable output IDs without replacing a device.
                             self._rebind_output_maps(changed_id=existing.id)
                         return existing

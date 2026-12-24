@@ -32,6 +32,10 @@ jobs:
       - run: python -m pip install uv && uv sync --locked --all-packages --extra hue
       - run: .venv/bin/python -m pytest -q --ignore=tests/test_ha_health.py
       - run: node --test tests/test_*.js
+      - name: Verify curtain gateway packets
+        run: |
+          c++ -std=c++11 gateway/h70b6/test/frames.cpp -o "$RUNNER_TEMP/curtain-frames"
+          "$RUNNER_TEMP/curtain-frames"
       - run: uv run --no-sync ./scripts/check_packages.sh
 
   home-assistant:
