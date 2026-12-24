@@ -19,8 +19,15 @@ function currentOutput(row) {
     ({solid: 'Solid color', color: 'Solid color', white: 'White', music: 'Music', mixed: 'Mixed output'}[row.mode] || 'On');
   const driver = frames ? (source.kind === 'ddp' ? 'DDP' : 'Art-Net') :
     input || (row.control?.execution === 'device_native' ? 'On device' : '');
-  const problem = row.state_pending ? 'Updating' : row.control?.health === 'degraded' ? 'Delivery error' : '';
-  return {row, title, driver, problem, source, session: source.session_id, off,
+  // The control record describes the entire run, even on individual device rows.
+  const control = row.control;
+  const failed = control?.failed_members;
+  const deliveryError = !row.state_pending &&
+    (failed?.length ? failed.includes(row.local_id) : control?.health === 'degraded');
+  const problem = row.state_pending ? 'Updating' : deliveryError ? 'Delivery error' : '';
+  const streaming = !problem && control?.phase === 'playing' && (!direct || row.mode === 'stream') &&
+    (!source.session_id || source.session_id === (control.control_session_id || control.playback_id));
+  return {row, title, driver, problem, source, session: source.session_id, streaming, deliveryError,
     owner: direct ? row.control?.owner_target_id || null : source.target_id};
 }
 
@@ -86,26 +93,33 @@ function createCurrentState() {
     const scopeChanged = pinned?.device_ids && (pinned.device_ids.length !== ids.length ||
       pinned.device_ids.some(key => !ids.includes(key)));
     const actual = scopeChanged ? pinned.device_ids.map(key => rows.get('device:' + key)?.name || key) : null;
-    // Status replies and playback are independent. Keep partial reachability
-    // visible without granting any of the actions blocked by an offline member.
-    let problem = actual ? 'Earlier layout' : !first || members.some(m => !m.row) ? 'Missing output' :
-      members.find(m => m.problem)?.problem || '';
-    const offline = members.filter(m => m.row?.reachable === false);
-    const unresponsive = [];
-    if (offline.length) {
-      const partial = offline.length < members.length;
-      for (const m of offline) m.problem ||= partial ? 'Unresponsive' : 'Offline';
-      if (!problem && partial) {
-        for (const m of offline) unresponsive.push(m.row.name || m.id);
-        problem = offline.length + (offline.length === 1 ? ' device' : ' devices') + ' unresponsive';
-      } else if (!problem) problem = 'Offline';
-    }
-    const playing = connected && !mixed && !actual && offline.length < members.length &&
-      members.every(m => !m.off && m.row?.control?.phase === 'playing');
     const owner = mixed ? null : first?.owner;
     const session = mixed ? null : first?.session;
     const record = space ? external.find(c => c.owner_target_id === id &&
       c.control_session_id === session) : target.control;
+    const playback = sessions.find(s => s.session_id === session && s.target_id === owner);
+
+    // A running stream and a confirmed device state are independent, including
+    // on single-output displays. Never infer playback from the configured FPS.
+    const failed = members.filter(m => m.deliveryError);
+    const silent = members.filter(m => m.row?.reachable === false);
+    const playing = connected && !mixed && !actual && !!first && members.every(m => m.streaming) &&
+      (!playback || playback.state === 'playing');
+    const offline = silent.length === members.length && !members.some(m => m.streaming);
+    for (const m of silent) m.problem ||= offline ? 'Offline' : 'Unconfirmed';
+    let problem = '', warning = [];
+    if (actual) problem = 'Earlier layout';
+    else if (!first || members.some(m => !m.row)) problem = 'Missing output';
+    else if (failed.length) {
+      problem = 'Delivery error';
+      warning = failed;
+    } else if (members.some(m => m.row.state_pending)) problem = 'Updating';
+    else if (offline) problem = 'Offline';
+    else if (silent.length) {
+      problem = silent.length + (silent.length === 1 ? ' output' : ' outputs') + ' unconfirmed';
+      warning = silent;
+    }
+    const warningNames = warning.map(m => m.row.name || m.id);
     const actions = [];
     if (connected && !syncing && !mixed && !problem && owner === id && record?.owner_target_id === id) {
       if (takeControlRequest(record, id) && (!session || record.control_session_id === session)) {
@@ -116,10 +130,9 @@ function createCurrentState() {
     }
     const interrupted = syncing ? [] : runs.filter(run =>
       run.suspended_device_ids?.some(key => ids.includes(key)));
-    const playback = sessions.find(s => s.session_id === session && s.target_id === owner);
     const title = mixed ? 'Mixed output' : first?.title || 'Unavailable';
     return {id, name: target.name, space: !!space, target, members, mixed, title, owner, session,
-      driver: mixed ? '' : first?.driver, actions, interrupted, playback, problem, unresponsive, playing, actual};
+      driver: mixed ? '' : first?.driver, actions, interrupted, playback, problem, warningNames, playing, actual};
   }
 
   return {

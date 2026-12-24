@@ -63,17 +63,19 @@ test('partial reachability follows individual status replies independently of pl
   assert.equal(display.playing, true);
   assert.equal(display.title, 'Bass Pulse');
   assert.equal(display.driver, 'Music Assistant');
-  assert.equal(display.problem, '1 device unresponsive');
-  assert.equal(display.unresponsive.join(), 'Lower lights');
-  assert.equal(state.describe(space).problem, '2 devices unresponsive');
+  assert.equal(display.problem, '1 output unconfirmed');
+  assert.equal(display.warningNames.join(), 'Lower lights');
+  assert.equal(state.describe(space).problem, '2 outputs unconfirmed');
   assert.equal(state.describe(space).actions.length, 0);
-  assert.equal(state.describe(b.id).problem, 'Offline');
+  assert.equal(state.describe(b.id).playing, true);
+  assert.equal(state.describe(b.id).problem, '1 output unconfirmed');
   state.receive({type: 'live_display_update', display: {...b, reachable: true}});
   assert.equal(state.describe(tree).problem, '');
-  assert.equal(state.describe(tree).unresponsive.length, 0);
-  assert.equal(state.describe(space).unresponsive.join(), 'lamp');
+  assert.equal(state.describe(tree).warningNames.length, 0);
+  assert.equal(state.describe(space).warningNames.join(), 'lamp');
   state.disconnect();
   assert.equal(state.describe(space).playing, false);
+  assert.equal(state.describe(lamp.id).problem, '1 output unconfirmed');
 });
 
 test('partial status never hides waiting, missing, pending or failed outputs', () => {
@@ -92,10 +94,50 @@ test('partial status never hides waiting, missing, pending or failed outputs', (
     change({control: {...b.control, health: 'degraded'}});
     assert.equal(state.describe(tree).problem, 'Delivery error');
     change({reachable: false});
-    assert.equal(state.describe(tree).problem, 'Offline');
+    assert.equal(state.describe(tree).playing, playing);
+    assert.equal(state.describe(tree).problem, playing ? '2 outputs unconfirmed' : 'Offline');
     state.receive({...data, live_displays: data.live_displays.filter(row => row !== b)});
     assert.equal(state.describe(tree).problem, 'Missing output');
   }
+});
+
+test('a real delivery error identifies just the failed output, even with a shared controller', () => {
+  const state = browser.createCurrentState();
+  for (const external of [true, false]) {
+    const degraded = {...(external ? music : wave), phase: 'playing', health: 'degraded', failed_members: ['lower']};
+    const data = external ? snapshot(null, degraded) : snapshot(degraded);
+    data.live_displays[1].reachable = false;
+    state.receive(data);
+    const view = state.describe(tree);
+    assert.equal(view.problem, 'Delivery error');
+    assert.equal(view.warningNames.join(), 'lower');
+    assert.equal(view.members[1].problem, 'Delivery error');
+    assert.equal(state.describe(upper).problem, '');
+    assert.equal(state.describe(upper).playing, true);
+    assert.equal(state.describe('device:lower').playing, false);
+    state.receive({type: 'live_display_update', display: {...data.live_displays[1],
+      control: {...degraded, health: 'healthy', failed_members: []}}});
+    assert.equal(state.describe(tree).problem, '1 output unconfirmed');
+    assert.equal(state.describe(tree).playing, true);
+  }
+});
+
+test('configured FPS, a stale controller, and a waiting session cannot establish playback', () => {
+  const state = browser.createCurrentState();
+  const data = snapshot(wave);
+  const [a, b] = data.live_displays;
+  for (const row of [a, b]) Object.assign(row, {reachable: false, stream_fps: 30});
+  state.receive(data);
+  state.reconcile(null, {sessions: [{session_id: wave.playback_id, target_id: tree, state: 'waiting'}]});
+  assert.equal(state.describe(tree).playing, false);
+  state.receive({...data, live_displays: [{...a, control: {...wave, playback_id: 'other'}}, b, ...data.live_displays.slice(2)]});
+  assert.equal(state.describe(tree).playing, false);
+  state.receive({type: 'live_display_update', display: {...a, source: {kind: 'direct'}, mode: 'scene',
+    control: {...wave, execution: 'device_native'}}});
+  assert.equal(state.describe(upper).playing, false);
+  assert.equal(state.describe(upper).problem, 'Offline');
+  assert.equal(state.describe(tree).title, 'Mixed output');
+  assert.equal(state.describe(tree).problem, '2 outputs unconfirmed');
 });
 
 test('a Space with separate plays and a display with shared playback both report the actual owner', () => {

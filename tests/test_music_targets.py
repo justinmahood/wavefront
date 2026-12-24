@@ -136,6 +136,30 @@ class MusicTargetsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(channel.status()["audio_requirement"], "optional")
         self.assertEqual(channel.status()["session_id"], key)
 
+    async def test_live_delivery_failure_clears_on_the_next_successful_music_frame(self):
+        channel = await self.listen(self.key)
+        await self.play(channel)
+        original = channel.status()["control"]
+        with patch.object(self.devices[1]._output, "write_frame", side_effect=OSError("lost bridge")):
+            async with asyncio.timeout(2):
+                while not channel.status()["delivery_errors"]["b"]:
+                    await asyncio.sleep(.01)
+            control = (await self.tree.snapshot())["control"]
+            self.assertEqual(control["phase"], "playing")
+            self.assertEqual(control["health"], "degraded")
+            self.assertEqual(control["failed_members"], ["b"])
+            self.assertEqual(control["guard"], original["guard"])
+            before = channel.status()["frames"]["b"]
+
+        async with asyncio.timeout(2):
+            while channel.status()["frames"]["b"] == before:
+                await asyncio.sleep(.01)
+        recovered = (await self.tree.snapshot())["control"]
+        self.assertEqual(recovered["health"], "healthy")
+        self.assertEqual(recovered["failed_members"], [])
+        self.assertEqual(recovered["guard"], original["guard"])
+        self.assertGreater(channel.status()["delivery_errors"]["b"], 0)
+
     async def test_partial_first_write_failure_restores_original_direct_writers(self):
         row = await self.engine.start_display(self.key, revision=(await self.engine.display_catalog())["revision"],
                                               effect="3D: Rings")

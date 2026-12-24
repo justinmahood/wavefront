@@ -114,7 +114,7 @@ test('a partial status warning keeps playback commands guarded', () => {
   const direct = observe(tree, wave, null, {change});
   const external = observe(space, null, {...music, phase: 'playing'}, {change});
   for (const c of [direct, external]) {
-    assert.equal(c.view.problem, '1 device unresponsive');
+    assert.equal(c.view.problem, '1 output unconfirmed');
     assert.equal(c.canWrite, false);
     assert.equal(c.available, false);
     assert.throws(() => ui.controlRequest(c, {light: {on: false}}));
