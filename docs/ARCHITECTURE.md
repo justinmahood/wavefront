@@ -8,7 +8,7 @@ The headless engine owns the devices, geometry and playback clock. The bundled s
 
 ## The Wavefront stack
 
-![The UI, Home Assistant and WLED JSON clients send device commands or select effects. AudioSync and Sendspin feed visualizers. Wavefront routes rendered pixels by display map and DDP or Art-Net pixels by device order. Both frame paths share per-device priority and frame rate checks.](images/wavefront-stack.svg)
+![The UI, Home Assistant and WLED JSON clients control playback. AudioSync and Sendspin feed visualizers. Wavefront routes rendered pixels by display map and DDP or Art-Net pixels by device order. Both paths share priority and frame rate checks before drivers send frames to Govee H6870 strands, H6176 outdoor strips, Philips Hue lights or custom hardware.](images/wavefront-stack.svg)
 
 [Full-size diagram](images/wavefront-stack.svg) · [Supported lights](../README.md#supported-lights) · [Add a driver](EXTENDING.md#add-a-driver)
 

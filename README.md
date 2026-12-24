@@ -14,7 +14,7 @@ The app repository button adds the [beta channel](docs/HOME_ASSISTANT.md#beta-re
 
 ## How Wavefront works
 
-![The Wavefront UI, Home Assistant and WLED JSON clients control lights and select effects. WLED AudioSync and Music Assistant feed visualizers. Rendered effects and external frames from xLights or LedFx share per-device frame delivery. Power, brightness and solid color use separate driver commands.](docs/images/wavefront-stack.svg)
+![Wavefront sends effects and external frames to Govee H6870 strands, H6176 outdoor strips, Philips Hue lights and custom hardware. The UI, Home Assistant and WLED JSON clients control playback. AudioSync and Music Assistant feed visualizers. Power, brightness and solid color use separate driver commands.](docs/images/wavefront-stack.svg)
 
 Each display can run its own effect. Linking a display or space to a playing Music Assistant group lets that group temporarily control the lights. Under **Control → Music effects**, choose a visualizer or [ignore music](docs/USER_GUIDE.md#adjust-the-response-to-music) to stay linked while keeping the lights free. [**Take control**](docs/USER_GUIDE.md#adjust-the-response-to-music) asks Music Assistant to remove that destination while the speaker keeps playing. You can also [start an effect with audio input](docs/USER_GUIDE.md#choose-an-audio-input-for-direct-playback) directly in Wavefront.
 
