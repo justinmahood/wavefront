@@ -140,7 +140,7 @@ Use `/api/devices/{id}` with a local device ID or `/api/displays/{id}/live` with
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /`, `GET /home`, `GET /advanced`, `GET /static/{filename}` | Main UI, advanced device controls and browser assets |
+| `GET /`, `GET /next`, `GET /home`, `GET /advanced`, `GET /static/{filename}` | Next opens by default. Use `/next?target=…` for Control. Older `/?target=…` links open Advanced. |
 | `WS /ws` | [Snapshots, events and live display commands](#websocket-events) |
 | `WS /ws/designer` | [Designer controls, RGB preview and meters](PRESETS.md#designer-api) |
 | `WS /ws/mapper` | [Camera calibration](#live-mapping), preview and capture |

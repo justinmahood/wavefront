@@ -38,10 +38,10 @@ class TestServerUI(AioHTTPTestCase):
                 self.assertEqual(await response.read(), (STATIC_DIR / name).read_bytes())
 
     async def test_home_uses_ingress_relative_assets_and_links(self):
-        page = await self.client.get("/")
+        page = await self.client.get("/home")
         self.assertEqual(page.content_type, "text/html")
         html = await page.text()
-        self.assertEqual(html, await (await self.client.get("/home")).text())
+        self.assertEqual(html, (STATIC_DIR / "home.html").read_text(encoding="utf-8"))
         self.assertIn('href="./advanced#playback"', html)
         self.assertIn('href="#setup"', html)
         self.assertIn('href="#music"', html)
@@ -57,12 +57,14 @@ class TestServerUI(AioHTTPTestCase):
             self.assertEqual(await response.read(), (STATIC_DIR / name).read_bytes())
         self.assertEqual((await self.client.get("/static/home.html")).status, 404)
 
-    async def test_current_state_is_an_opt_in_page_with_relative_assets(self):
-        page = await self.client.get("/next?target=space%3Aholiday")
+    async def test_default_opens_next_with_relative_assets(self):
+        page = await self.client.get("/")
         self.assertEqual(page.content_type, "text/html")
         self.assertEqual(page.headers["Cache-Control"], "no-cache")
         html = await page.text()
         self.assertEqual(html, (STATIC_DIR / "current.html").read_text(encoding="utf-8"))
+        for path in ("/next", "/next?target=space%3Aholiday", "/next?tab=library"):
+            self.assertEqual(await (await self.client.get(path)).text(), html)
         self.assertNotIn("./static/home.js", html)
         self.assertNotIn("./static/app.js", html)
         for name in ("current.css", "control.js", "home_stage.js", "current_state.js",

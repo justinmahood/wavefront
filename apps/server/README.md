@@ -15,7 +15,7 @@ Follow the [virtual tree walkthrough](../../docs/STANDALONE.md#try-a-virtual-tre
 
 ## Review the new Control page
 
-Open `/next` on a running server. **Control now writes to the connected engine.** Use a separate [virtual tree](../../docs/STANDALONE.md#try-a-virtual-tree) for experiments. The launch, Home and Advanced routes are unchanged. Select a display or Space from the heading or the desktop list. Copy the URL to reopen the same full target ID, for example `/next?target=device%3Atree`.
+Open Wavefront at `/` or `/next`. **Control writes to the connected engine.** Use a separate [virtual tree](../../docs/STANDALONE.md#try-a-virtual-tree) for experiments. The previous clients remain available at `/home` and `/advanced`. Select a display or Space from the heading or the desktop list. Copy the URL to reopen the same full target ID, for example `/next?target=device%3Atree`.
 
 Start an effect on a Space and open one member. **View Space** follows the current owner. Back returns to the selected display. **Take over display** reviews which playback will end before starting a separate effect. Returning to the Space offers the inverse review. **Music effects** changes the destination’s saved preferences and can also change a song’s current effect. It leaves the music transport and visibility settings alone.
 

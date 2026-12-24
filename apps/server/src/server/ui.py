@@ -44,11 +44,11 @@ async def handle_advanced(_req: web.Request) -> web.Response:
 
 
 async def handle_index(req: web.Request) -> web.Response:
-    # Keep existing device and display links. A normal launch goes straight
-    # to the compact UI, including inside the Home Assistant ingress iframe.
+    # Existing /?target= links address the Advanced console. New selections
+    # use /next?target= so reloading a workspace stays in the same client.
     if "target" in req.query:
         return await handle_advanced(req)
-    return await handle_home(req)
+    return await handle_next(req)
 
 
 async def handle_home(_req: web.Request) -> web.Response:

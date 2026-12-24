@@ -85,7 +85,7 @@ All six wheels can coexist. Pair `wavefront_bridges` with `wavefront_engine`, or
 
 The root distribution packages [apps/server/src/server](../apps/server/src/server/) as `wavefront.server`. It owns the REST API, WebSocket sessions, browser assets and application lifecycle. Install the `server` extra and run `wavefront-server` or `python -m wavefront.server`. The add-on uses the same module. The bundled engine also accepts `python -m wavefront.engine.server`. Both paths share one application factory and the same aiohttp application keys.
 
-To serve just the browser files, import `attach_ui` from `wavefront.server.ui` and call `attach_ui(app)` on an aiohttp application. This registers `/`, `/home`, `/advanced` and `/static/{filename}` without loading the engine or bridges. The root opens the main UI. Existing links with a `target` query parameter open the advanced console. The host must supply the REST and WebSocket endpoints for interactive controls.
+To serve just the browser files, import `attach_ui` from `wavefront.server.ui` and call `attach_ui(app)` on an aiohttp application. This registers `/`, `/next`, `/home`, `/advanced` and `/static/{filename}` without loading the engine or bridges. The root opens Next. New selections use `/next?target=…` so a refresh stays in Next. Existing `/?target=…` bookmarks open the advanced console. The host must supply the REST and WebSocket endpoints for interactive controls.
 
 To run the server with a virtual strand on loopback, choose an empty data directory and pass an explicit configuration.
 

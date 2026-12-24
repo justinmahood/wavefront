@@ -1,6 +1,6 @@
-# Parallel client migration
+# Wavefront Next migration
 
-The responsive client at `/next` uses the [server API](API.md) and the installation-relative WebSocket. Keep `/`, `/home`, `/advanced` and their deep links in service until a single client covers the tasks below. Follow the [review walkthrough](../apps/server/README.md#review-the-new-control-page) or install the [UI-only panel](../apps/panel/README.md) alongside an existing Home Assistant app. Control changes the selected lights.
+Wavefront opens Next by default. The browser uses `/next` for new selections. Existing `/?target=…` links still open Advanced. Both `/home` and `/advanced` remain available. Follow the [review walkthrough](../apps/server/README.md#review-the-new-control-page) or install the [UI-only panel](../apps/panel/README.md) alongside an existing Home Assistant app. Control changes the selected lights.
 
 ## Available in Control
 
@@ -22,7 +22,7 @@ A takeover stops the reviewed program for the whole group. Other members return 
 - **Playback & inputs** exposes temporary selections, partial outputs, active and recent sessions and input binding. Music Assistant destinations, pairing, direct inputs, stream settings, onboard scenes and speech have their own tools.
 - A tool can inspect a different device using `focus`. Returning to Control uses the original `target`. Reusing the existing tool implementations keeps their hardware capabilities available while the layout evolves.
 
-## Before changing routes
+## Before retiring the older clients
 
 - [ ] Verify external audio arrival and restoration, competing clients, delivery failures, partial outputs and playback after changing a running layout on supported hardware.
 - [ ] Verify discovery, camera permissions, calibration, recovery, speech and native scenes across drivers on phone and desktop.

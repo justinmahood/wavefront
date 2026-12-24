@@ -52,7 +52,7 @@ The stable channel becomes available with the first stable [release](https://git
 
 1. [Add the stable repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjustinmahood%2Fwavefront%23stable) to the app store. To add it manually, open **Settings → Apps**, open the app store and choose **⋮ → Repositories**. Older versions call [apps](https://www.home-assistant.io/docs/apps-and-integrations/) add-ons.
 2. Paste `https://github.com/justinmahood/wavefront#stable` if adding manually. Install **Wavefront** from **Wavefront (stable)**. Review the [app options and ports](../addon_wavefront/DOCS.md) and leave the API on 8099 for Ingress. If migrating, [transfer your data before the first start](#move-the-app-data).
-3. Select **Start**, then **Open Web UI**. The app opens on **Control**. Choose **Setup → Add lights** to [connect a strand](USER_GUIDE.md#connect-an-h6870), [choose paired Hue lights](HUE.md#home-assistant-app) or [create a virtual device](USER_GUIDE.md#add-a-virtual-tree). Turn it on and try **Control → Color → Set color** before proceeding.
+3. Select **Start**, then **Open Web UI**. The app opens Next on **Control**. Choose **Maps & devices → Add lights** to [connect a strand](USER_GUIDE.md#connect-an-h6870), [choose paired Hue lights](HUE.md#home-assistant-app) or [create a virtual device](USER_GUIDE.md#add-a-virtual-tree). In **Control**, select the display, turn it on and try **Solid color** before proceeding.
 
 ### Beta releases and changing channels
 

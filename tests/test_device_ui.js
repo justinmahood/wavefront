@@ -2052,8 +2052,9 @@ test('Home fragment forwarder redirects legacy bookmarks to ./advanced with retu
     .replace('<body>', '<body><script>(' + installTransport + ')(false)</script>')
     .replace('</body>', '<script>(' + exerciseAddAndHomeLinks + ')()</script></body>');
   const homeHtml = fs.readFileSync(path.join(assets, 'home.html'), 'utf8');
-  await runBrowserPages(t, {'/home': homeHtml, '/advanced': advancedHtml},
-    ['/home?target=a#mapper', '/home#displays', '/home#spaces']);
+  const currentHtml = fs.readFileSync(path.join(assets, 'current.html'), 'utf8');
+  await runBrowserPages(t, {'/': currentHtml, '/home': homeHtml, '/advanced': advancedHtml},
+    ['/home?target=a#mapper', '/home#displays', '/home#spaces', '/?display=mantle#displays'], '/ingress/key');
 });
 
 // Run the shipped page under an ingress prefix, without a real engine or any
@@ -2075,6 +2076,8 @@ function exerciseCurrent(initial, empty) {
     const check = ok => { if (!ok) throw new Error('failed'); };
     try {
       socket.emit(initial);
+      check(location.pathname === '/ingress/key/next');
+      check(new URLSearchParams(location.search).get('target') === 'display:tree');
       check(get('choose').textContent === 'MEGATREE');
       check(get('effect').textContent === 'Bass Pulse');
       check(get('owners').textContent.includes('lamp'));
@@ -2113,7 +2116,7 @@ test('Control follows the owner and returns to the same display without writes',
   const script = '(' + exerciseCurrent + ')(' + JSON.stringify(initial) + ',' + JSON.stringify(empty) + ')';
   const html = fs.readFileSync(path.join(assets, 'current.html'), 'utf8')
     .replace('<head>', '<head><script>' + script + '</script>');
-  await runBrowserPages(t, {'/next': html}, ['/next?target=display%3Atree'], '/ingress/key');
+  await runBrowserPages(t, {'/': html, '/next': html}, ['/', '/next?target=display%3Atree'], '/ingress/key');
 });
 
 function exerciseControlEdits(initial, replacement, catalog) {
