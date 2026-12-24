@@ -642,7 +642,7 @@
       return `<div class="strand-mgmt-row ${dev.id === selectedId ? 'selected' : ''}" data-did="${esc(dev.id)}">
         <div class="row" style="gap:8px;flex:1;min-width:240px">
           <span class="strand-seg-tag">Seg ${idx} &middot; LEDs ${ledStart}&ndash;${ledEnd}</span>
-          <input type="text" class="sm-name" value="${esc(dev.name)}" style="min-width:140px;flex:1;max-width:210px" aria-label="Strand name" />
+          <input type="text" class="sm-name" maxlength="80" value="${esc(dev.name)}" style="min-width:140px;flex:1;max-width:210px" aria-label="Device name" />
           <span class="hex-tag">${esc(deviceLabel(dev))}</span>
         </div>
         <div class="row" style="gap:8px">
@@ -1580,6 +1580,7 @@
       let msg;
       try { msg = JSON.parse(ev.data); } catch { return; }
       if (msg.type === 'snapshot') {
+        const editDevice = !inventoryReady && workspace?.page === 'devices' && workspace.action === 'edit';
         spaces.refreshPlayback();
         driverSetup.update(msg.drivers, true);
         if (msg.version) engineInfo.version = msg.version;
@@ -1598,6 +1599,11 @@
           renderDesPresetPicker();
         }
         renderUI();
+        if (editDevice) {
+          const row = $('strandMgmtList').querySelector('.strand-mgmt-row.selected');
+          row?.scrollIntoView({block: 'center'});
+          row?.querySelector('.sm-name').focus({preventScroll: true});
+        }
         displays.changed();
       } else if ((msg.type === 'sendspin_status' || msg.type === 'music_status') && msg.sendspin) {
         sendspinState = msg.sendspin;

@@ -66,7 +66,8 @@ function createWorkspaceMaps(get, element, select, refresh) {
     for (const item of displays) {
       const device = item.source === 'device' && devices.find(d => d.id === item.device_ids[0]);
       const fixed = item.source === 'saved';
-      const edit = item.assembly ? () => configure(item) : fixed && href('displays', item.id);
+      const edit = item.assembly ? () => configure(item) :
+        fixed ? href('displays', item.id) : device && href('devices', item.id, 'edit');
       const map = device?.layout_revision ? () => configure(item) : !fixed && href('mapper', item.id);
       entry('displayList', item, count(item.count, 'light') + ' · ' + (item.missing ? 'Missing outputs' :
         item.assembly ? item.device_ids.length + ' strands' : fixed ? 'Saved layout' : 'Single device'), [

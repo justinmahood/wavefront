@@ -2244,6 +2244,74 @@ function runBrowser(t, exercise, failInfo = false, pageName = 'index.html', tran
   assert.equal(dom.match(/<body[^>]*data-result="([^"]+)"/)?.[1], 'pass');
 }
 
+function exerciseSingleDisplayEdit(paths) {
+  const devices = [
+    {id: 'panel', name: 'Desk', driver: 'custom', display_type: 'area', layout_revision: 'v1',
+      mode: 'off', reverse: false, capabilities: {pixel_count: 4}},
+    {id: 'strip', name: 'Roof', driver: 'h6176', display_type: 'strip',
+      mode: 'off', reverse: true, capabilities: {pixel_count: 40, calibration_pixel_count: 40}},
+  ];
+  const displays = devices.map(d => ({id: 'device:' + d.id, source: 'device', primary: true,
+    device_ids: [d.id], name: d.name, count: d.capabilities.pixel_count}));
+  const focus = new URLSearchParams(location.search).get('focus');
+  window.device = devices.find(d => 'device:' + d.id === focus);
+  const fallback = window.fetch;
+  let patch;
+  window.fetch = async (url, options = {}) => {
+    const reply = data => ({ok: true, json: async () => data});
+    if (url.endsWith('/api/spaces')) return reply({spaces: [], displays});
+    if (url.endsWith('/api/devices')) return reply({devices});
+    if (options.method === 'PATCH') {
+      patch = {url, ...JSON.parse(options.body)};
+      device.name = patch.name;
+      return reply({device, devices});
+    }
+    return fallback(url, options);
+  };
+  addEventListener('load', async () => {
+    const tick = () => new Promise(resolve => setTimeout(resolve, 20));
+    try {
+      socket.emit({type: 'snapshot', live_displays: devices.map(asDisplay),
+        light_targets: {primary: displays.map(d => d.id), spaces: []}});
+      await tick();
+      const list = document.getElementById('displayList');
+      if (list) {
+        for (const d of devices) {
+          const edit = list.querySelector('[aria-label="Edit · ' + d.name + '"]');
+          if (edit?.href !== location.origin + '/ingress/key' + paths[d.id]) throw Error('Wrong link for ' + d.id);
+        }
+        const map = list.querySelector('[aria-label="Map · Roof"]');
+        if (new URL(map.href).searchParams.get('tool') !== 'mapper' ||
+            !list.querySelector('button[aria-label="Map · Desk"]')) throw Error('Changed mapping actions');
+      } else {
+        const row = document.querySelector('.strand-mgmt-row.selected');
+        const name = row.querySelector('.sm-name');
+        if (document.activeElement !== name || name.value !== device.name) throw Error('Wrong name field');
+        const back = document.querySelector('.workspace-nav [data-page="control"]');
+        if (new URL(back.href).searchParams.get('target') !== 'device:panel') throw Error('Lost Control target');
+        name.value = 'Patio';
+        row.querySelector('.sm-save').click();
+        await tick();
+        if (!patch?.url.endsWith('/api/devices/' + device.id) || patch.name !== 'Patio' ||
+            patch.reverse !== device.reverse || 'turns' in patch || 'top_down' in patch) throw Error('Wrong device edit');
+      }
+      document.body.dataset.result = 'pass';
+    } catch (error) {
+      document.body.dataset.result = String(error);
+    }
+  });
+}
+
+test('Maps & devices edits single-device displays across drivers without changing Control', browser, async t => {
+  const assets = path.resolve(__dirname, '../apps/server/src/server/static');
+  const edit = id => '/next?target=device%3Apanel&tool=devices&focus=device%3A' + id + '&action=edit';
+  const paths = {panel: edit('panel'), strip: edit('strip')};
+  const script = '(' + installTransport + ')(false);(' + exerciseSingleDisplayEdit + ')(' + JSON.stringify(paths) + ')';
+  const page = file => fs.readFileSync(path.join(assets, file), 'utf8').replace('<head>', '<head><script>' + script + '</script>');
+  await runBrowserPages(t, {'/': page('current.html'), '/next': page('index.html')},
+    ['/?tab=maps&target=device%3Apanel', ...Object.values(paths)], '/ingress/key');
+});
+
 function designerTransport() {
   const Engine = window.WebSocket;
   window.framesSent = [];
