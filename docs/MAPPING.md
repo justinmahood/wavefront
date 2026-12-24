@@ -2,7 +2,7 @@
 
 [Documentation](README.md) / [Web UI](USER_GUIDE.md) / Mapping
 
-Start with the default layout and preview **Wave** or **Rings**. If the effect travels in the wrong direction, [check the strand order and direction](USER_GUIDE.md#combine-strands) first. If a wave appears to jump between branches or cross the room out of order, choose which positions to change.
+Start with the default layout. In **Library**, preview **Wave** or **Rings**. If the effect travels in the wrong direction, [check the strand order and direction](USER_GUIDE.md#combine-strands) first. If a wave appears to jump between branches or cross the room out of order, choose which positions to change.
 
 | What needs adjusting? | Where to start | What gets saved |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Start with the default layout and preview **Wave** or **Rings**. If the effect t
 
 ## Choose the camera geometry
 
-Open **Map** for a strand or **Map with camera** for a combined display. In **3D camera calibration**, choose a geometry before starting the scan. The selection applies to the whole target. With **Device default**, a group of strips uses Strip, a group of scannable areas uses Plane, and mixed or other strands use Tree. You can override the default for the way the lights are installed.
+In **Maps & devices**, choose **Map** for a strand or **Edit → Map with camera** for a combined display. In **3D camera calibration**, choose a geometry before starting the scan. The selection applies to the whole target. With **Device default**, a group of strips uses Strip, a group of scannable areas uses Plane, and mixed or other strands use Tree. You can override the default for the way the lights are installed.
 
 | Geometry | What to capture | What gets saved |
 | --- | --- | --- |
@@ -32,8 +32,8 @@ Editable area scans and Space placement have separate workflows below.
 
 ## Map a tree
 
-1. For multiple strands, [combine them](USER_GUIDE.md#combine-strands) before scanning. Choose **Off (Manual)** on each strand under **Setup → Advanced controls → Music & External Sync**. Leave power on.
-2. Return to **Wavefront → Setup**. For a single strand select **Map**. For a combined tree select **Edit → Map with camera**. Check the target in the top bar. A joint scan belongs to the combined display.
+1. For multiple strands, [combine them](USER_GUIDE.md#combine-strands) before scanning. In **Maps & devices → Devices**, choose **Inputs** beside each strand and set it to **Off (Manual)**. Leave power on.
+2. Return to **Maps & devices**. For a single strand select **Map**. For a combined tree select **Edit → Map with camera**. Check the target in the top bar. A joint scan belongs to the combined display.
 3. Choose **Scan lights in 3D**. Keep the tree in frame and walk slowly around it. Pause at each viewpoint. The same lights should stay visible as you move. White means the camera is reading, blue means it has seen a light once and green means it has located the light in 3D.
 4. When **Done** becomes available, look for gaps before finishing. Move to another angle if a section still has many blue points. Tap **Done** to solve and save. If the solver rejects the scan, the previous map stays active.
 5. Inspect **Current 3D LED Map** from the front, side and top. Try **Rings** to check height and **Spin** to check the wrap. Restore the [live input setting](USER_GUIDE.md#choose-a-live-input) you want on each strand.
@@ -63,11 +63,11 @@ Open **Advanced Settings & Classic Tripod Mode → Start Tripod Camera**. Start 
 
 - **Download .xmodel** exports an xLights model. **Download .json** exports the coordinates.
 - **Download last scan** saves decoded observations and wiring for [offline replay](../CONTRIBUTING.md#replay-a-live-scan). Each strand or tree keeps one finished live scan with at least two usable views, even when the solver rejected it. Download it before finishing another scan. Cancelling keeps the previous scan. Older maps may contain only coordinates.
-- **Clear Captures** clears tripod observations. **Revert to Cone Spiral** removes the saved map and last live scan. Export both first if you want to keep them.
+- **Clear Captures** clears tripod observations. **Revert to Cone Spiral** or **Restore driver layout** removes the saved map and last live scan. Export both first if you want to keep them.
 
 ## Place individual lights
 
-Use **Setup → Map lights** for a device with editable outputs, such as a single [Hue light](HUE.md). If offered a phone scan, choose **Adjust by hand**. You can also use **Setup → Devices & maps → Light positions**. To move a lamp relative to a tree, change the lamp's [position in the space](USER_GUIDE.md#arrange-a-space). A single point sits exactly at its space position.
+In **Maps & devices → Devices**, choose **Map** beside a device with editable outputs, such as a single [Hue light](HUE.md). If offered a phone scan, choose **Adjust by hand**. To move a lamp relative to a tree, change the lamp's [position in the space](USER_GUIDE.md#arrange-a-space). A single point sits exactly at its space position.
 
 1. Choose a light by name. Use **Next** to step through overlapping dots. A badge such as ×3 counts lights at that spot.
 2. Tap the grid to place the light or drag an existing dot. The top is the back of the display. Use the height slider, or enter X and Y from −1 to 1 and Z from 0 to 1.
@@ -82,7 +82,7 @@ If another editor saved first, discard your draft to reload the layout. If the s
 
 This option appears for a single editable area device with 8–128 channels. Each channel is one point, even if it lights a whole strip. A collection of individually registered Hue bulbs uses the [display editor](USER_GUIDE.md#choose-individual-pixels-or-make-a-fixed-copy) or a [space](#scan-displays-together).
 
-1. Finish or discard any manual edits. Choose **Setup → Map lights → Scan with phone**. Frame at least eight distinct lights at different heights and depths. Opening the camera leaves the lights alone.
+1. Finish or discard any manual edits. In **Maps & devices → Devices**, choose **Map → Scan with phone**. Frame at least eight distinct lights at different heights and depths. Opening the camera leaves the lights alone.
 2. Tap **Start light scan**. The area flashes red, green and blue for up to two minutes. Hold still for the first pattern, then walk slowly sideways with the phone level. Keep most lights in frame from multiple angles. Turning in place gives little depth information.
 3. Choose **Review positions** once you have at least four usable views and enough depth. This stops the patterns. Unresolved channels keep their previous positions. Use **Next** to check and adjust each one.
 4. **Save positions** applies the draft. **Discard edits** keeps the previous layout. **Download scan** exports observations for [offline replay](../CONTRIBUTING.md#replay-a-live-scan).
@@ -95,10 +95,10 @@ A space scan measures distances between upright displays. Each must already have
 
 Use 8–900 independently controlled channels across the space. You need at least eight well-observed lights at different heights and depths. A single bulb can be placed as a point. Each larger display needs at least four distinct positions. If all your lamps are single points, or you cannot see enough lights together, [arrange the space manually](USER_GUIDE.md#arrange-a-space).
 
-1. [Save a space](USER_GUIDE.md#arrange-a-space) that includes every output on each participating device. Open **Setup → Scan space** beside it. Follow any prompt to finish an individual map first.
+1. [Save a space](USER_GUIDE.md#arrange-a-space) that includes every output on each participating device. In **Maps & devices → Spaces**, choose **Scan** beside it. Follow any prompt to finish an individual map first.
 2. Pick a tall reference display. Measure vertically from its **lowest light to its highest light** and enter that distance in meters. Its bottom center becomes the origin. This measurement determines the scale of the whole space.
 3. Tap **Open camera**, frame the displays together and tap **Start light scan**. All members flash red, green and blue for up to two minutes. Walk slowly sideways with the phone level. Show the top and bottom of the reference, and keep at least four lights on each larger display visible in overlapping views.
 4. Choose **Review placements**. Rotate the preview and compare the distances with the room. Median fit error measures agreement with each display's existing shape. Even a small error can accompany an incorrect reference height. **Download scan** exports observations.
-5. **Save placements** updates only this space. Each display keeps its own map and channel order. **Discard** leaves the saved placements alone. For fine adjustments, open **Setup → Playback**.
+5. **Save placements** updates only this space. Each display keeps its own map and channel order. **Discard** leaves the saved placements alone. For fine adjustments, choose **Arrange** beside the Space.
 
 [Play on lights](USER_GUIDE.md#play-on-lights) · [How the coordinates work](SPATIAL.md#placement-in-a-space) · [Mapping problems](TROUBLESHOOTING.md#camera-access-or-mapping-fails)

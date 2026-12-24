@@ -9,18 +9,19 @@ Wavefront lets you combine lights from different hardware platforms into virtual
 | Home Assistant OS | [Install the Wavefront app](HOME_ASSISTANT.md#install-the-engine), review [app options and ports](../addon_wavefront/DOCS.md) and [add the integration](HOME_ASSISTANT.md#install-the-integration) for automations. |
 | A computer or Home Assistant Container | [Install the standalone server](STANDALONE.md) and choose [who can reach it](STANDALONE.md#connect-from-another-host). |
 | An existing installation | [Back up or restore the inventory](INVENTORY.md). Check [Home Assistant upgrade notes](HOME_ASSISTANT.md#upgrading-an-existing-installation), [standalone backups](STANDALONE.md#configuration-and-upgrades) or [migration from a Hue area](HUE.md#upgrading-from-an-area). |
-| The Web UI is open | Add a [Govee H6870](USER_GUIDE.md#connect-an-h6870), [Philips Hue lights](HUE.md) (experimental) or a [virtual device](USER_GUIDE.md#add-a-virtual-tree). |
+| The Web UI is open | Add a [Govee H6870 strand](USER_GUIDE.md#connect-an-h6870), [H6176 strip](USER_GUIDE.md#connect-an-h6176-outdoor-strip), [Philips Hue lights](HUE.md) (experimental) or a [virtual device](USER_GUIDE.md#add-a-virtual-tree). |
 
 ## Use the lights
 
 | Task | Guide |
 | --- | --- |
-| Change color or play an animation | [Control a display](USER_GUIDE.md#control-a-display) · [Onboard scenes and streams](USER_GUIDE.md#try-a-scene-and-a-stream) · [Stop a session](USER_GUIDE.md#play-on-lights) |
+| Change color or play an animation | [Control a display](USER_GUIDE.md#control-a-display) · [Onboard scenes and streams](USER_GUIDE.md#try-a-scene-and-a-stream) · [Switch or stop a session](USER_GUIDE.md#play-on-lights) · [Check timing with Sync Beat](USER_GUIDE.md#check-whether-displays-are-in-sync) |
 | Play one effect across different brands | [Build a virtual display or a shared space](USER_GUIDE.md#combine-govee-and-hue) · [How the engine routes each pixel](SPATIAL.md#how-layouts-survive-changes) |
+| Map a strip or flat surface | [Choose Tree, Strip or Plane and refit a saved scan](MAPPING.md#choose-the-camera-geometry) · [Capture from fixed angles](MAPPING.md#capture-from-fixed-angles) |
 | Wrap two strands around one tree | [Combine strands](USER_GUIDE.md#combine-strands) → [Scan the tree](MAPPING.md#map-a-tree) → [Check the results](MAPPING.md#read-the-scan-results) |
 | Run a wave from the tree to a lamp | [Try two virtual displays](USER_GUIDE.md#try-it-on-the-virtual-tree) · [Arrange a space](USER_GUIDE.md#arrange-a-space) · [Measure distances with your phone](MAPPING.md#scan-displays-together) |
 | Save or share an effect | [Save a look in this browser](USER_GUIDE.md#save-a-look) · [Build a layered preset on the engine](PRESETS.md#try-a-starter-template) |
-| Sync with music or speech | [Pair a Music Assistant destination](USER_GUIDE.md#sync-a-display-or-space-to-music) · [Choose an input](USER_GUIDE.md#choose-a-live-input) · [Talking Tree](HOME_ASSISTANT.md#talking-tree) |
+| Sync with music or speech | [Pair a Music Assistant destination](USER_GUIDE.md#sync-a-display-or-space-to-music) · [Tune or ignore music](USER_GUIDE.md#adjust-the-response-to-music) · [Choose an input](USER_GUIDE.md#choose-a-live-input) · [Talking Tree](HOME_ASSISTANT.md#talking-tree) |
 | Connect xLights, LedFx or WLED | [Export a map](MAPPING.md#export-or-reset-a-map) · [Set ports and pixel order](USER_GUIDE.md#connect-an-external-sender) |
 | Automate Home Assistant | [Check available entities](HOME_ASSISTANT.md#entities) · [Use actions and YAML examples](HOME_ASSISTANT.md#actions) |
 

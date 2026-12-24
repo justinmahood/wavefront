@@ -7,7 +7,7 @@ The app runs the engine and Web UI on your Home Assistant host. Use one engine f
 1. Review the [network ports](#network-ports). Keep the app on a trusted LAN. The direct API accepts commands without a login.
 2. Select **Start → Open Web UI**. Enable **Show in sidebar** for quick access.
 3. For an H6870, enable **LAN Control** in Govee Home. Open **Maps & devices → Add lights**, then **Discover devices** or enter the [strand IP](#static-devices-example). If the Hue picker opens, choose **Other devices**. You can also [add a virtual tree](#virtual-device).
-4. Return to **Wavefront → Control**. Select the display, turn it on and choose **Effects → Wave**. Playback starts immediately. For [camera mapping](https://github.com/justinmahood/wavefront/blob/main/docs/MAPPING.md), use an HTTPS Home Assistant URL on your phone and set each strand to **Off (Manual)** under **Control → Live inputs** while scanning.
+4. Return to **Control**. Select the display, turn it on and choose **Effects → Wave**. Playback starts immediately. For [camera mapping](https://github.com/justinmahood/wavefront/blob/main/docs/MAPPING.md), use an HTTPS Home Assistant URL on your phone and set each strand to **Off (Manual)** under **Control → Live inputs** while scanning.
 
 For automations, install the integration through HACS, restart Home Assistant Core and add **Wavefront** under **Settings → Devices & services**. Use `http://localhost:8099` for this app on the same host or the engine's LAN address and port for a remote install. [Review upgrade notes](https://github.com/justinmahood/wavefront/blob/main/docs/HOME_ASSISTANT.md#upgrading-an-existing-installation) before replacing an existing installation.
 
@@ -29,7 +29,7 @@ Set these options on the app's **Configuration** tab.
 | `ddp_port` | int (`0..65535`) | `4048` | DDP pixel receiver UDP port (`0` to disable). |
 | `artnet_port` | int (`0..65535`) | `6454` | Art-Net DMX/pixel receiver UDP port (`0` to disable). |
 | `default_fps` | int (`5..50`) | `30` | Default real-time streaming frame rate for new strands. |
-| `max_fps` | int (`10..50`) | `50` | Cap on the frame rate sent to the strand. |
+| `max_fps` | int (`10..50`) | `50` | Cap on the frame rate sent to the strand. The H6176 driver also caps output at 30 FPS. |
 | `auto_discover` | bool | `true` | Run LAN UDP discovery (`4001/4002`) at startup. |
 | `builtin_drivers` | list | `[h6870, h6176, virtual]` | Enable these device types for startup, registration and discovery. |
 | `sendspin_enabled` | bool | `true` | Enable the Music Assistant Sendspin visualizer client. |
@@ -56,7 +56,7 @@ devices:
 
 ### Virtual device
 
-Choose **Maps & devices → Add lights → Virtual RGB**, enter a pixel count and choose **Add Device**. Select the virtual device in **Control** to see its output. To configure it here instead, supply a stable lowercase ID and 1–4096 pixels. Omit the IP address. Set `auto_discover: false` to skip startup discovery. Set `builtin_drivers: [virtual]` to disable the Govee driver entirely. If a saved or configured device needs a disabled driver, startup stops and preserves the inventory. Re-enable that driver to resume.
+Choose **Maps & devices → Add lights → Virtual RGB**, enter a pixel count and choose **Add Device**. Select the virtual device in **Control** to see its output. To configure it here instead, supply a stable lowercase ID and 1–4096 pixels. Omit the IP address. Set `auto_discover: false` to skip startup discovery. Set `builtin_drivers: [virtual]` to disable both Govee drivers. If a saved or configured device needs a disabled driver, startup stops and preserves the inventory. Re-enable that driver to resume.
 
 ```yaml
 devices:
@@ -68,7 +68,7 @@ devices:
 
 ### Static devices example
 
-Use a static IP if discovery misses your strand. Set `auto_discover: false` to skip startup discovery. Status replies still use UDP `4002`. Check for other processes using that port if the strand stays unavailable.
+An entry with only an IP defaults to H6870. For an H6176, [specify its driver and roll count](#h6176-outdoor-strip). Use a static IP if discovery misses your strand. Set `auto_discover: false` to skip startup discovery. Status replies still use UDP `4002`. Check for other processes using that port if the strand stays unavailable.
 
 ```yaml
 devices:
@@ -97,7 +97,7 @@ If another service on your host already occupies TCP port `80`, set `wled_port: 
 
 ## Music Assistant and external sync
 
-Choose a mode under **Setup → Advanced controls → Music & External Sync** for each strand. Home Assistant calls this setting **Live Sync Priority**. These modes govern automatic inputs. Direct effects can bind an audio feed independently. When an external session controls the lights, choose **Take control** on its exact display, device or space before changing color or starting another effect.
+In **Maps & devices → Devices**, choose **Inputs** beside each strand and select a mode under **Music & External Sync**. Home Assistant calls this setting **Live Sync Priority**. These modes govern automatic inputs. Direct effects can bind an audio feed independently. When an external session controls the lights, choose **Take control** on its exact display, device or space before changing color or starting another effect.
 
 | Mode | Behavior |
 | --- | --- |
@@ -108,13 +108,15 @@ Choose a mode under **Setup → Advanced controls → Music & External Sync** fo
 
 ### Sendspin
 
-For a display or space, open **Setup → Music Assistant**, expand its name, check **Show in Music Assistant** and save. Use **Show pairing token** if prompted. Link the destination to a speaker in Music Assistant. Each has its own pairing, identity and effect. See [music setup](https://github.com/justinmahood/wavefront/blob/main/docs/USER_GUIDE.md#sync-a-display-or-space-to-music).
+For a display or space, open **Maps & devices → Music Assistant destinations & pairing**, expand its name, check **Show in Music Assistant** and save. Use **Show pairing token** if prompted. Link the destination to a speaker in Music Assistant. Each has its own pairing, identity and effect. See [music setup](https://github.com/justinmahood/wavefront/blob/main/docs/USER_GUIDE.md#sync-a-display-or-space-to-music).
+
+In **Control → Music effects**, choose how that destination responds. **Ignore music** releases its lights while keeping it linked. Select a visualizer to respond again, even if the song is still playing.
 
 Taking control of a named destination asks Music Assistant to remove just that display or space from the group. An interrupted effect resumes if still active. In Home Assistant, use [`wavefront.take_control`](https://github.com/justinmahood/wavefront/blob/main/docs/HOME_ASSISTANT.md#actions) on one exact target. **Stop Effect** ends direct playback.
 
 For the original whole-engine client, including Talking Tree, use the configured `sendspin_name`.
 
-1. Open **Setup → Advanced controls**. Select **Sendspin (Clock + Art)** under **Music & External Sync** on each participating device.
+1. Open **Control → Live inputs**. Select **Sendspin (Clock + Art)** under **Music & External Sync** on each participating device.
 2. Copy the `SP:...` token from that panel and paste it into Music Assistant. Keep the token private.
 3. If needed, click **Reconnect** and group **Christmas Tree Lights** with your speakers. Use **Sync Offset** to adjust the timing.
 
@@ -124,4 +126,4 @@ If Music Assistant is on another host, set `sendspin_url` to `ws://<MA_HOST>:892
 
 If you already use the Home Assistant WLED integration, [save the existing MAC in `wled_identity.json` before upgrading](https://github.com/justinmahood/wavefront/blob/main/docs/ARCHITECTURE.md#virtual-wled) to keep your pairing.
 
-Select **WLED Sync / DDP** and point your sender at the engine host and the appropriate port above. Compatible WLED clients can use mDNS discovery if `wled_mdns` is enabled. For DDP and Art-Net, use the RGB pixel ranges shown under **Registered Strands & Segment Order**. Each H6870 takes 250 pixels and the engine converts them to 243 controller addresses. Each virtual strand takes its configured pixel count. A 37-pixel virtual strand followed by an H6870 uses pixels 0–36 and 37–286 respectively.
+Select **WLED Sync / DDP** and point your sender at the engine host and the appropriate port above. Compatible WLED clients can use mDNS discovery if `wled_mdns` is enabled. For DDP and Art-Net, use the RGB pixel ranges shown under **Maps & devices → Drivers, order & diagnostics → Registered Strands & Segment Order**. Each H6870 takes 250 pixels and the engine converts them to 243 controller addresses. Each H6176 takes 20 pixels per connected roll. Each virtual strand takes its configured pixel count. A 37-pixel virtual strand followed by an H6870 uses pixels 0–36 and 37–286 respectively.

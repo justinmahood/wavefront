@@ -48,15 +48,15 @@ The importer leaves existing databases alone. If you already started the new app
 
 ### Home Assistant OS
 
-The stable channel becomes available with the first stable [release](https://github.com/justinmahood/wavefront/releases). Until then, use the [beta channel](#beta-releases-and-changing-channels).
+For a new installation, use the beta channel until the first stable [release](https://github.com/justinmahood/wavefront/releases). For an existing installation, [check your channel](#beta-releases-and-changing-channels) before adding a repository.
 
-1. [Add the stable repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjustinmahood%2Fwavefront%23stable) to the app store. To add it manually, open **Settings → Apps**, open the app store and choose **⋮ → Repositories**. Older versions call [apps](https://www.home-assistant.io/docs/apps-and-integrations/) add-ons.
-2. Paste `https://github.com/justinmahood/wavefront#stable` if adding manually. Install **Wavefront** from **Wavefront (stable)**. Review the [app options and ports](../addon_wavefront/DOCS.md) and leave the API on 8099 for Ingress. If migrating, [transfer your data before the first start](#move-the-app-data).
-3. Select **Start**, then **Open Web UI**. The app opens Next on **Control**. Choose **Maps & devices → Add lights** to [connect a strand](USER_GUIDE.md#connect-an-h6870), [choose paired Hue lights](HUE.md#home-assistant-app) or [create a virtual device](USER_GUIDE.md#add-a-virtual-tree). In **Control**, select the display, turn it on and try **Solid color** before proceeding.
+1. [Add the beta repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjustinmahood%2Fwavefront%23beta) to the app store. To add it manually, open **Settings → Apps**, open the app store, choose **⋮ → Repositories** and paste `https://github.com/justinmahood/wavefront#beta`. Older versions call [apps](https://www.home-assistant.io/docs/apps-and-integrations/) add-ons.
+2. Install **Wavefront** from **Wavefront (beta)**. Review the [app options and ports](../addon_wavefront/DOCS.md) and leave the API on 8099 for Ingress. If migrating, [transfer your data before the first start](#move-the-app-data).
+3. Select **Start**, then **Open Web UI**. The app opens Next on **Control**. Choose **Maps & devices → Add lights** to [connect an H6870](USER_GUIDE.md#connect-an-h6870), [set up an H6176 strip](../addon_wavefront/DOCS.md#h6176-outdoor-strip), [choose paired Hue lights](HUE.md#home-assistant-app) or [create a virtual device](USER_GUIDE.md#add-a-virtual-tree). In **Control**, select the display, turn it on and try **Effects → Solid color** before proceeding.
 
 ### Beta releases and changing channels
 
-For a new beta installation, use [the beta repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjustinmahood%2Fwavefront%23beta) or paste `https://github.com/justinmahood/wavefront#beta` instead in step 2. Choose **Wavefront (beta)** in the store. Beta subscribers also receive final releases unless already on a newer beta. Leave automatic updates off if you want to review changes first.
+Once the first stable release is available, new installations can use `https://github.com/justinmahood/wavefront#stable` and choose **Wavefront (stable)** to receive final releases only. Beta subscribers also receive final releases unless already on a newer beta. Leave automatic updates off if you want to review changes first.
 
 **Already installed?** If you use `#beta` or `#stable`, keep that URL for ordinary upgrades. The default source branch no longer receives app releases. Home Assistant treats local installations and each repository URL as separate apps with private storage. Never start two engines on the same host. A portable inventory export omits credentials and map files.
 
@@ -69,7 +69,7 @@ Run the [standalone server](STANDALONE.md) on a host that can reach your lights.
 ## Install the integration
 
 1. With HACS installed, [open the repository in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=justinmahood&repository=wavefront&category=integration). Alternatively, open HACS, select **⋮ → Custom repositories**, paste `https://github.com/justinmahood/wavefront` and choose **Integration** as the [repository type](https://www.hacs.xyz/docs/faq/custom_repositories/).
-2. [Download](https://www.hacs.xyz/docs/use/download/download/) **Wavefront** in HACS and restart Home Assistant Core.
+2. [Download](https://www.hacs.xyz/docs/use/download/download/) the **Wavefront** version matching your engine in HACS and restart Home Assistant Core.
 3. [Add the integration](https://my.home-assistant.io/redirect/config_flow_start/?domain=wavefront) or open **Settings → Devices & services → Add integration** and search for **Wavefront**.
 
 ### Choose the engine URL
@@ -110,17 +110,19 @@ If you start an animation in Wavefront, open the **same display** in Home Assist
 
 Use the **Take control** action (`wavefront.take_control`) with a single Wavefront light or device. For a music group, select its exact display or enabled space light. The action rejects a member of a larger destination, area and label filters, and an empty selection. The integration logs a warning if Wavefront reclaimed the lights but could not confirm departure. With automatic AudioSync or whole-engine Sendspin, select the owning display or device. With DDP or Art-Net, select the affected device. These [one-way inputs](API.md#reclaim-an-external-destination) can only be ignored locally. **Stop Effect** never requests group departure.
 
-The light’s `engine_source` and `engine_target_id` describe the last delivered frames. Check `engine_owner` and `engine_actions` for control rights. When one strand fails, `engine_health` and `engine_failed_members` identify the problem and the owning display can still offer Stop. If two displays use the same strands, only the selected display controls the session. A second display can report `engine_mode: shared`. For a space or temporary selection, use **Setup → Playback** in Wavefront.
+The light’s `engine_source` and `engine_target_id` describe the last delivered frames. Check `engine_owner` and `engine_actions` for control rights. When one strand fails, `engine_health` and `engine_failed_members` identify the problem and the owning display can still offer Stop. If two displays use the same strands, only the selected display controls the session. A second display can report `engine_mode: shared`. Select a saved Space in **Control**. Use **Control → Playback & inputs** for temporary selections.
 
 Under **Live Sync Priority**, choose **Displays & spaces only** to let a device follow targeted music or **Off (Manual)** to block automatic inputs on the device. An assembly's setting only controls music for that assembly. Explicit speech and calibration still work.
 
 ### Check which state the light reports
 
-A virtual light immediately reports the engine's requested power, brightness and RGB. For [Hue](HUE.md#behavior-and-limits), the Bridge supplies idle readings. For an H6870, compare the controller reply with the engine's requested state.
+A virtual light immediately reports the engine's requested power, brightness and RGB. For [Hue](HUE.md#behavior-and-limits), the Bridge supplies idle readings. For an H6870 or H6176, compare the controller reply with the engine's requested state.
 
-The H6870 light shows power, brightness, RGB, and white temperature from the strand's last LAN status reply. A change made in the Govee app appears after the next successful poll. After a light command, the engine requests a fresh reading. The light's `last_seen` attribute shows the latest reply timestamp delivered to Home Assistant. Idle polls refresh the timestamp in the engine's REST API without sending entity updates. Its `engine_mode`, `engine_power`, and `engine_brightness_pct` attributes show what the engine requested. The Active Mode sensor also reports the engine's mode.
+Both Govee models show power, brightness, RGB, and white temperature from the strand's last LAN status reply. A change made in the Govee app appears after the next successful poll. After a light command, the engine requests a fresh reading. The light's `last_seen` attribute shows the latest reply timestamp delivered to Home Assistant. Idle polls refresh the timestamp in the engine's REST API without sending entity updates. Its `engine_mode`, `engine_power`, and `engine_brightness_pct` attributes show what the engine requested. The Active Mode sensor also reports the engine's mode.
 
-An H6870 starts unavailable until it replies. After three consecutive missed polls its entities become unavailable, and the next reply brings them back. Live Sync Priority, the engine diagnostics sensors, discovery, and Sendspin bridge controls remain available while Home Assistant is connected to the engine and the strand is listed. Live Sync Priority survives engine restarts.
+During an H6176 stream, Wavefront sets hardware brightness to 100% and scales the RGB frames to the requested level. Check `engine_brightness_pct` for that level. The strip returns to the requested hardware brightness when the stream ends.
+
+An H6870 or H6176 starts unavailable until it replies. After three consecutive missed polls its entities become unavailable, and the next reply brings them back. Live Sync Priority, the engine diagnostics sensors, discovery, and Sendspin bridge controls remain available while Home Assistant is connected to the engine and the strand is listed. Live Sync Priority survives engine restarts.
 
 ### Reclaim an entity ID after replacing a display
 
@@ -145,7 +147,7 @@ Use **Developer tools → Actions** to test a single action before adding it to 
 
 ### Talking Tree
 
-[Pair the original whole-engine client with Music Assistant](../addon_wavefront/DOCS.md#sendspin), then choose a speaker or Music Assistant sync group whose audio reaches the engine through Sendspin. The Home Assistant action can play speech even when the engine runs outside the app. The app’s **Setup → Advanced controls → Make the Tree Talk** controls use the [Supervisor adapter](API.md#speech-controls) to list speakers and voices. Refresh keeps valid speaker and voice selections and preserves unsaved mood and chime changes.
+[Pair the original whole-engine client with Music Assistant](../addon_wavefront/DOCS.md#sendspin), then choose a speaker or Music Assistant sync group whose audio reaches the engine through Sendspin. The Home Assistant action can play speech even when the engine runs outside the app. The app’s **Control → Speech** controls use the [Supervisor adapter](API.md#speech-controls) to list speakers and voices. Refresh keeps valid speaker and voice selections and preserves unsaved mood and chime changes.
 
 ```yaml
 action: wavefront.speak

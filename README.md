@@ -6,15 +6,17 @@
 
 **Using Home Assistant?** Install the Wavefront app on Home Assistant OS or run the engine on a separate host. The optional [HACS integration][wavefront-hacs] lets you control a whole display as one light in dashboards and automations. [Upgrade notes](docs/HOME_ASSISTANT.md#upgrading-an-existing-installation)
 
-[![Add the engine app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)][wavefront-app] [![Add the Wavefront integration](https://my.home-assistant.io/badges/config_flow_start.svg)][wavefront-integration]
+The app repository button adds the [beta channel](docs/HOME_ASSISTANT.md#beta-releases-and-changing-channels). Existing installations should keep their current channel for updates.
+
+[![Add the beta engine app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)][wavefront-app] [![Add the Wavefront integration](https://my.home-assistant.io/badges/config_flow_start.svg)][wavefront-integration]
 
 **Using Music Assistant?** [Link a display or 3D space to a speaker or playback group](docs/USER_GUIDE.md#choose-lights-from-music-assistant) through Sendspin.
 
 ## How Wavefront works
 
-![The Wavefront UI, Home Assistant and WLED JSON clients control lights and select effects. WLED AudioSync and Music Assistant feed visualizers. Rendered effects and external frames from xLights or LedFx share per-device frame delivery. Power, brightness and solid color use separate driver commands.](docs/images/wavefront-stack.svg)
+![Wavefront sends effects and external frames to Govee H6870 strands, H6176 outdoor strips, Philips Hue lights and custom hardware. The UI, Home Assistant and WLED JSON clients control playback. AudioSync and Music Assistant feed visualizers. Power, brightness and solid color use separate driver commands.](docs/images/wavefront-stack.svg)
 
-Each display can run its own effect. Linking a display or space to a playing Music Assistant group temporarily gives that group control. Choose [**Take control**](docs/USER_GUIDE.md#choose-lights-from-music-assistant) to reclaim the lights and resume an interrupted effect while the speaker keeps playing. You can also [start an effect with audio input](docs/USER_GUIDE.md#choose-an-audio-input-for-direct-playback) directly in Wavefront.
+Each display can run its own effect. Linking a display or space to a playing Music Assistant group lets that group temporarily control the lights. Under **Control → Music effects**, choose a visualizer or [ignore music](docs/USER_GUIDE.md#adjust-the-response-to-music) to stay linked while keeping the lights free. [**Take control**](docs/USER_GUIDE.md#adjust-the-response-to-music) asks Music Assistant to remove that destination while the speaker keeps playing. You can also [start an effect with audio input](docs/USER_GUIDE.md#choose-an-audio-input-for-direct-playback) directly in Wavefront.
 
 Your own apps can use the same [documented REST and WebSocket API](docs/API.md) as the Wavefront UI and the Home Assistant integration.
 
@@ -48,9 +50,9 @@ Design effects on your phone, sync a room to music or trigger scenes from Home A
 
 Wavefront opens [Next](apps/server/README.md#review-the-new-control-page) by default. In **Control**, choosing an effect changes the selected lights immediately. Use **Edit a copy** to try changes privately in **Library**. The older clients remain available at `/home` and `/advanced`.
 
-![Wavefront’s Control screen showing Spin at 50% speed with the Aurora palette and brightness at 70%. The 3D preview appears beside the effect picker.](docs/images/control-spin.png)
+![Wavefront’s Control screen showing Spin at 50% speed with the Aurora palette and brightness at 70%. The virtual tree shows the current output beside the effect picker.](docs/images/control-spin.png)
 
-*Spin running on the [250-pixel Govee H6870 layout](exports/Govee_H6870_Tree_3D.xmodel) with a virtual output.*
+*Spin running on the [500-pixel virtual tree](docs/STANDALONE.md#try-a-virtual-tree). For an example of a mapped strand, see the [H6870 xLights model](exports/Govee_H6870_Tree_3D.xmodel).*
 
 ## Run standalone
 
@@ -64,11 +66,11 @@ For existing installations, [update the launch command, Python imports, storage 
 
 **Already using an earlier version?** The app and integration now both use the ID `wavefront`. [Move existing data before starting the new app and reconnect the integration](docs/HOME_ASSISTANT.md#upgrading-an-existing-installation).
 
-1. On Home Assistant OS, [add the stable app repository][wavefront-app] or [use beta](docs/HOME_ASSISTANT.md#beta-releases-and-changing-channels), install **Wavefront** and choose **Start → Open Web UI**. With Home Assistant Container, [run the engine separately](docs/STANDALONE.md#connect-from-another-host).
-2. In **Maps & devices → Add lights**, [connect an H6870](docs/USER_GUIDE.md#connect-an-h6870), [select paired Hue lights](docs/HUE.md#choose-individual-lights) or [add a virtual tree](docs/USER_GUIDE.md#add-a-virtual-tree). Select the display and try **Control → Solid color**.
-3. For automations, [download Wavefront through HACS][wavefront-hacs] and restart Home Assistant Core. [Add the integration][wavefront-integration] using `http://localhost:8099` for the same-host app or [the engine URL reachable from Core](docs/HOME_ASSISTANT.md#choose-the-engine-url).
+1. On Home Assistant OS, [add the beta app repository][wavefront-app], install **Wavefront** and choose **Start → Open Web UI**. With Home Assistant Container, [run the engine separately](docs/STANDALONE.md#connect-from-another-host).
+2. In **Maps & devices → Add lights**, [connect an H6870](docs/USER_GUIDE.md#connect-an-h6870), [configure an H6176 strip](addon_wavefront/DOCS.md#h6176-outdoor-strip), [select paired Hue lights](docs/HUE.md#choose-individual-lights) or [add a virtual tree](docs/USER_GUIDE.md#add-a-virtual-tree). Select the display and try **Control → Effects → Solid color**.
+3. For automations, [download the matching Wavefront version through HACS][wavefront-hacs] and restart Home Assistant Core. [Add the integration][wavefront-integration] using `http://localhost:8099` for the same-host app or [the engine URL reachable from Core](docs/HOME_ASSISTANT.md#choose-the-engine-url).
 
-[wavefront-app]: https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjustinmahood%2Fwavefront%23stable
+[wavefront-app]: https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjustinmahood%2Fwavefront%23beta
 [wavefront-hacs]: https://my.home-assistant.io/redirect/hacs_repository/?owner=justinmahood&repository=wavefront&category=integration
 [wavefront-integration]: https://my.home-assistant.io/redirect/config_flow_start/?domain=wavefront
 

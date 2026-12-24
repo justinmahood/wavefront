@@ -26,7 +26,7 @@ The default pairing file is `~/.config/wavefront/hue-pairing.json`. If you alrea
 
 1. Stop Wavefront before transferring credentials. Under `app_configs` (called `addon_configs` on some shares), locate the folder ending in `_wavefront`. For a local install this is `local_wavefront`.
 2. Create a private directory called `.hue-provision` inside it. Copy just `hue-pairing.json` there. Keep keys out of the app options.
-3. Start Wavefront. The app imports the key once into `/data/hue`. Open **Setup → Add lights** to [select lights](#choose-individual-lights). Remove the transfer directory from the configuration share.
+3. Start Wavefront. The app imports the key once into `/data/hue`. Open **Maps & devices → Add lights** to [select lights](#choose-individual-lights). Remove the transfer directory from the configuration share.
 
 A later transfer cannot replace a saved pairing. If the saved pairing is damaged, restore the app backup.
 
@@ -48,10 +48,10 @@ For unattended installations, `python -m wavefront.hue_control fixtures` lists l
 
 ## Choose individual lights
 
-1. Open **Setup → Add lights**. A paired Bridge shows eligible Philips Hue lights. Use the search field when it appears. Lights already added are marked **Added**.
+1. Open **Maps & devices → Add lights**. A paired Bridge shows eligible Philips Hue lights. Use the search field when it appears. Lights already added are marked **Added**.
 2. Tap the lights you want. Leave them separate for individual point displays. To create one display, tap them in spatial order, check **Combine into one display** and enter a name. Wavefront starts with a simple row in the order you tapped.
-3. Check the light count on the **Add** button and tap it, or choose **Create display**. For a combined row, choose **Setup → Your displays → Edit** to change its [fixed layout](USER_GUIDE.md#choose-individual-pixels-or-make-a-fixed-copy). You can [combine lights later](USER_GUIDE.md#build-a-display) or use **New space** to coordinate several displays.
-4. Test a solid color at low brightness, then try a slow animation. Only the participating lights should change. New Hue lights default to **Displays & spaces only** for [Sendspin](USER_GUIDE.md#sync-a-display-or-space-to-music). To change automatic input, open **Setup → Advanced controls**.
+3. Check the light count on the **Add** button and tap it, or choose **Create display**. For a combined row, choose **Maps & devices → Displays → Edit** to change its [fixed layout](USER_GUIDE.md#choose-individual-pixels-or-make-a-fixed-copy). You can [combine lights later](USER_GUIDE.md#build-a-display) or use **New Space** to coordinate several displays.
+4. Test a solid color at low brightness, then try a slow animation. Only the participating lights should change. New Hue lights default to **Displays & spaces only** for [Sendspin](USER_GUIDE.md#sync-a-display-or-space-to-music). To change automatic input, choose **Inputs** beside the device in **Maps & devices**.
 
 Each selected light is a point with one RGB value. The picker requires dimming, color and a verified single-channel streaming service. Lights with conflicting device references and multi-segment strips are excluded. The [standalone client](../packages/hue-control/README.md) can also list and control static lights.
 
@@ -59,13 +59,13 @@ Each selected light is a point with one RGB value. The picker requires dimming, 
 
 The paired server reuses your key. The old `area-id` file and `H6870_HUE_AREA_ID` setting no longer select lights. On [first import](INVENTORY.md), Wavefront leaves the original JSON files untouched and saves the upgraded inventory in `inventory.sqlite3`. It retires whole-area devices, removes their direct references from assemblies and spaces, and drops empty assemblies and spaces with fewer than two displays.
 
-Choose lights again in Setup. Fixed layouts keep their saved points. If they used old area outputs, [replace the missing lights](USER_GUIDE.md#choose-individual-pixels-or-make-a-fixed-copy) in the display editor. Recreate any affected Music Assistant destinations. Existing Hue app areas stay on the Bridge.
+Choose lights again in **Maps & devices**. Fixed layouts keep their saved points. If they used old area outputs, [replace the missing lights](USER_GUIDE.md#choose-individual-pixels-or-make-a-fixed-copy) in the display editor. Recreate any affected Music Assistant destinations. Existing Hue app areas stay on the Bridge.
 
 ## Behavior and limits
 
 ### Starting a stream
 
-Power, brightness and solid color use local HTTPS. Starting an animation or live input can take a few seconds. Wavefront checks whether another controller is streaming, then borrows an idle Entertainment area only if the exact lights and channels match. Otherwise it creates a temporary area named `Wavefront …`. The Bridge decides which combinations it can stream. All participating Hue lights share one connection. Changes to the active set can briefly reconnect the other Hue lights. If the Bridge refuses to include a new display, Wavefront tries to reopen the previous set. If recovery also fails, check **Setup → Playback** before restarting the affected displays.
+Power, brightness and solid color use local HTTPS. Starting an animation or live input can take a few seconds. Wavefront checks whether another controller is streaming, then borrows an idle Entertainment area only if the exact lights and channels match. Otherwise it creates a temporary area named `Wavefront …`. The Bridge decides which combinations it can stream. All participating Hue lights share one connection. Changes to the active set can briefly reconnect the other Hue lights. If the Bridge refuses to include a new display, Wavefront tries to reopen the previous set. If recovery also fails, check **Control → Playback & inputs** before restarting the affected displays.
 
 With the tested Hue streaming library (0.7.0), Wavefront ends playback by sending the saved colors to the departing lights for about a quarter second. This keeps a bulb from holding the last animation frame when the Bridge already shows the requested color in its cache. Wavefront then paces direct restoration commands separately from the animation stream. It retries a rate-limited light command up to twice, checking each time that the light is still available for direct control.
 

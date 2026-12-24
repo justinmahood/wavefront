@@ -8,8 +8,8 @@
     The renderer uses one playback clock and routes colors by display map. The DDP and Art-Net
     receiver splits frames from xLights or LedFx by registered device order and pixel count.
     Both frame paths share per-device priority and frame rate checks. Power, brightness and
-    solid color use separate driver commands. Wavefront supports Govee H6870, Philips Hue
-    and custom hardware through an extensible driver API.</desc>
+    solid color use separate driver commands. Wavefront supports Govee H6870 strands,
+    H6176 outdoor strips, Philips Hue lights and custom hardware through an extensible driver API.</desc>
   <defs>
     <linearGradient id="spectrum">
       <stop stop-color="#48ecd9"/>
@@ -190,7 +190,7 @@
   <g class="center" transform="translate(0 179)">
     <g transform="translate(210 646)">
       <use xlink:href="#govee" x="-61" y="-16.5" width="122" height="33"/>
-      <text class="name" y="53">Govee H6870</text>
+      <text class="name" y="53">H6870 strand · H6176 strip</text>
       <text class="detail" y="81">LAN control over UDP</text>
     </g>
     <g transform="translate(580 646)">

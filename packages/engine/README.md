@@ -13,7 +13,7 @@ For virtual and custom drivers, install these two projects from the checkout.
 python -m pip install ./packages/rendering ./packages/engine
 ```
 
-For a Govee strand, include the control library and the `h6870` extra.
+For an H6870 strand or H6176 outdoor strip, include the control library and the `h6870` extra. This extra provides both LAN drivers.
 
 ```bash
 python -m pip install ./packages/govee-h6870-control ./packages/rendering "./packages/engine[h6870]"
@@ -22,9 +22,9 @@ python -m pip install ./packages/govee-h6870-control ./packages/rendering "./pac
 **Upgrading from 0.1** — Use `wavefront-engine[h6870]` in requirements
 for hosts that need LAN control. Starting in 0.2, a fresh installation of the
 engine alone omits the control library. If the library is already installed,
-the engine still enables the driver by default. Restart the Python process
+the engine still enables both drivers by default. Restart the Python process
 after installing it. The bundled application and Home Assistant add-on
-continue to include the driver.
+continue to include both drivers.
 
 Run `python examples/standalone_engine.py` from the checkout to render and
 stream a double helix. Run `python -E -P examples/rgb_output.py` to register a
@@ -63,11 +63,13 @@ asyncio.run(main())
 ## Driver selection
 
 `DriverRegistry().enabled_builtins` lists the defaults for this installation.
-The virtual driver is always available. The engine also enables `h6870` when
-it finds the control library. Without it, a request for that driver or a saved
+The virtual driver is always available. The engine enables `h6870` and `h6176`
+when it finds the control library. Without it, a request for either driver or a saved
 LAN device fails with an installation hint before startup opens any devices
 or rewrites the inventory. Pass an iterable of enabled names to `builtins`.
 Mappings of names to flags are rejected.
+
+A bare IP selects the H6870. For an H6176, include the model and number of 10 m rolls in `RuntimeConfig.devices`, for example `{"driver": "h6176", "ip": "192.0.2.8", "options": {"rolls": 2}}`. Discovery assumes three rolls. Each roll adds 20 logical pixels. Only the H6870 supplies onboard scenes.
 
 Use `RuntimeConfig(builtin_drivers=["virtual"])` to narrow the built-ins
 for one runtime, or `builtin_drivers=[]` for application drivers only.

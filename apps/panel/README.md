@@ -1,6 +1,6 @@
 # Wavefront Next for Home Assistant
 
-This local app serves the [parallel UI](../../docs/UI_MIGRATION.md) through Home Assistant ingress. It connects to an existing Wavefront server at `http://homeassistant:8099` on the same host. It has no light drivers, saved inventory, host port or Home Assistant API token. The existing engine owns all output and state.
+Wavefront already opens [Next](../../docs/UI_MIGRATION.md) by default. This optional local app serves the same UI through a separate Home Assistant ingress panel. It connects to an existing Wavefront server at `http://homeassistant:8099` on the same host. It has no light drivers, saved inventory, host port or Home Assistant API token. The existing engine owns all output and state.
 
 ## Install beside an existing engine
 

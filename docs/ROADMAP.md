@@ -27,11 +27,12 @@ The [unified display model](https://github.com/justinmahood/wavefront/pull/212) 
 | Area | Available today | Remaining work |
 | --- | --- | --- |
 | Architecture | The server and Python applications can run the headless engine. Home Assistant is optional. Hardware control, rendering and streaming bridges have separate packages. | Keep [package and storage upgrades](STANDALONE.md#upgrading-to-the-wavefront-names) covered by release checks. |
-| Hardware | Govee H6870, virtual outputs and experimental [Philips Hue](HUE.md) support through a shared driver interface. | Exercise outages and recovery on physical devices. |
+| Web UI | [Wavefront Next](USER_GUIDE.md#find-your-way-around) opens by default. Control plays effects immediately and Library previews private drafts. | [Verify the remaining workflows](UI_MIGRATION.md#before-retiring-the-older-clients) before retiring the earlier clients. |
+| Hardware | Govee H6870, [H6176 outdoor strips](USER_GUIDE.md#connect-an-h6176-outdoor-strip), virtual outputs and experimental [Philips Hue](HUE.md) support through a shared driver interface. | Exercise outages and recovery on physical devices. |
 | Playback | The [four milestones](CONTROL_OWNERSHIP_PLAN.md#four-architectural-milestones) covered guarded commands, shared delivery, input binding and external reclaim. Independent displays and a shared space were exercised on hardware. | Continue regression tests for interruption, lost connections and incomplete restoration. |
-| Spatial lighting | The first five [spatial milestones](SPATIAL.md#delivery-order) work, from editing positions to shared effects. Phone scans and joint surveys are available. | Measure accuracy and repeatability. Finish calibration and model import. |
+| Spatial lighting | The first five [spatial milestones](SPATIAL.md#delivery-order) work, from editing positions to shared effects. Camera scans support [tree, strip and plane geometry](MAPPING.md#choose-the-camera-geometry), refitting and joint surveys. | Measure accuracy and repeatability across layouts. Finish model import. |
 | Creation and music | Mobile controls, palettes, [layered presets](PRESETS.md), browser-saved looks and [Music Assistant destinations](USER_GUIDE.md#sync-a-display-or-space-to-music) for displays and spaces. | Make looks portable across clients and build shows from them. |
-| Distribution | [Release checks](../CONTRIBUTING.md#release-checks) exercise packages, the app image and Home Assistant. | Tags publish the beta app channel and HACS ZIP. Prebuilt multi-architecture images and a full rollback rehearsal remain open. |
+| Distribution | [Release checks](../CONTRIBUTING.md#release-checks) exercise packages, the app image and Home Assistant. Tags publish app channels and the HACS ZIP. | Prebuilt multi-architecture images and a full rollback rehearsal remain open. |
 
 ## Phase 1 — Make the platform dependable
 

@@ -4,6 +4,8 @@
 
 The hardware observations below come from a 250-LED Govee H6870 with Wi-Fi hardware/firmware `1.04.02 / 1.03.08` and BLE hardware/firmware `3.06.01 / 1.01.15`.
 
+For the H6176 outdoor strip, see [strip setup](USER_GUIDE.md#connect-an-h6176-outdoor-strip) and [H6176 frame encoding](../packages/govee-h6870-control/README.md#encode-an-h6176-strip-frame). The pixel mapping and onboard scenes below are specific to the H6870.
+
 ## 1. Local LAN UDP (`4001` / `4002` / `4003`)
 
 Enable **LAN Control** once in the Govee Home app (**Device Settings -> LAN Control**). The commands in this section travel directly between the host and the strand.

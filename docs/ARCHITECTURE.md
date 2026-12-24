@@ -8,7 +8,7 @@ The headless engine owns the devices, geometry and playback clock. The bundled s
 
 ## The Wavefront stack
 
-![The UI, Home Assistant and WLED JSON clients send device commands or select effects. AudioSync and Sendspin feed visualizers. Wavefront routes rendered pixels by display map and DDP or Art-Net pixels by device order. Both frame paths share per-device priority and frame rate checks.](images/wavefront-stack.svg)
+![The UI, Home Assistant and WLED JSON clients control playback. AudioSync and Sendspin feed visualizers. Wavefront routes rendered pixels by display map and DDP or Art-Net pixels by device order. Both paths share priority and frame rate checks before drivers send frames to Govee H6870 strands, H6176 outdoor strips, Philips Hue lights or custom hardware.](images/wavefront-stack.svg)
 
 [Full-size diagram](images/wavefront-stack.svg) · [Supported lights](../README.md#supported-lights) · [Add a driver](EXTENDING.md#add-a-driver)
 
@@ -53,20 +53,22 @@ flowchart TD
     Session --> Bridge["Hue Bridge"]
     Hue -->|Static controls| Bridge
     Device --> H6870["H6870 driver"]
+    Device --> H6176["H6176 driver"]
     H6870 --> Control["Control library"]
+    H6176 --> Control
     CLI["Direct CLI scripts"] --> Control
-    Control --> Strand["H6870 controller"]
+    Control --> Strand["H6870 strand or H6176 strip"]
 ```
 
 </details>
 
 [Protocol notes](PROTOCOL.md) describe the wire format. [Designer and preset reference](PRESETS.md) covers the composer and preview WebSocket.
 
-The [control library](../packages/govee-h6870-control/README.md) owns discovery, LAN and optional BLE commands, scene data and encoding, and the mapping between 250 physical LEDs and 243 Razer pixels. It has no imports from the engine, renderers, bridges or Home Assistant. A client that sends frames directly owns its timing and must coordinate access to the device.
+The [control library](../packages/govee-h6870-control/README.md) owns shared Govee discovery and LAN commands, model-specific frame encoding, and H6870 scenes and optional BLE commands. It has no imports from the engine, renderers, bridges or Home Assistant. A client that sends frames directly owns its timing and must coordinate access to the device.
 
 | Build directory | Distribution | Python import | Contents |
 | --- | --- | --- | --- |
-| [`packages/govee-h6870-control/`](../packages/govee-h6870-control/README.md) | `govee-h6870-control` | `govee_h6870_control` | Standalone H6870 device control |
+| [`packages/govee-h6870-control/`](../packages/govee-h6870-control/README.md) | `govee-h6870-control` | `govee_h6870_control` | H6870 and H6176 LAN control |
 | [`packages/hue-control/`](../packages/hue-control/README.md) | `hue-area-control` | `hue_area_control` | Hue pairing, static light control and optional Entertainment streaming |
 | [`packages/rendering/`](../packages/rendering/README.md) | `wavefront-rendering` | `wavefront_rendering` | Logical frames, effects, music, presets and xLights export |
 | [`packages/engine/`](../packages/engine/README.md) | `wavefront-engine` | `wavefront_engine` | Headless runtime, device drivers, displays, presets, calibration and live inputs |
@@ -75,7 +77,7 @@ The [control library](../packages/govee-h6870-control/README.md) owns discovery,
 
 The browser and the [Home Assistant integration](../custom_components/wavefront/) are clients of the server. The [checkout tools](../apps/cli/README.md) can instead call the control library directly. The server ships with the root application. It is also the process launched by the Home Assistant app.
 
-Each standalone library builds from its own directory and has an independent version. Control and rendering use only the standard library for their core features. The [standalone engine](../packages/engine/README.md) requires rendering. Install `wavefront-engine[h6870]` to include control. The standalone bridges depend on the engine and renderer. A host can run network inputs for virtual and custom devices with only those three packages.
+Each standalone library builds from its own directory and has an independent version. Control and rendering use only the standard library for their core features. The [standalone engine](../packages/engine/README.md) requires rendering. Install `wavefront-engine[h6870]` to include both Govee LAN drivers. The standalone bridges depend on the engine and renderer. A host can run network inputs for virtual and custom devices with only those three packages.
 
 The [application build](../setup.py) and an uninstalled checkout use the same [source map](../wavefront/_workspace.py). The application includes both control libraries and rendering as complete packages under `wavefront.protocol`, `wavefront.hue_control` and `wavefront.rendering`. It combines shared engine and bridge modules with local adapters for the bundled libraries, the legacy server launcher and Home Assistant speech. The resulting application wheel works without the standalone distributions or a checkout.
 
@@ -135,6 +137,8 @@ print(preview.last_frame[:3])
 
 `VirtualOutput` retains only the latest frame in memory. [H6870Output](../packages/engine/src/wavefront_engine/_h6870_output.py) takes an already armed LAN client. It reverses the logical colors when configured, then uses the control library's mapping to pair the correct LEDs at each end. The managed driver reuses this mapping for logical frames. Camera calibration addresses the 243 controller pixels directly and bypasses both reversal and pairing.
 
+[H6176Output](../packages/engine/src/wavefront_engine/_h6176_output.py) accepts 20 logical pixels per attached 10 m roll. The [strip encoder](../packages/govee-h6870-control/src/protocol/h6176.py) reverses only the active span when requested, pads unused addresses with black and always sends 60 wire pixels. Calibration uses one address per logical pixel and disables reversal and transition smoothing.
+
 ## Display definitions and live controls
 
 Each configured display has one immutable [DisplayDefinition](../packages/engine/src/wavefront_engine/engine/display_definition.py) and one [ManagedDisplay](../packages/engine/src/wavefront_engine/engine/display_runtime.py) registration. The geometry can follow whole devices and their joint scan, or bind saved positions to stable output IDs. A layout snapshot keeps sample order separate from device write order. Designer, music, streaming and the catalog use the same geometry.
@@ -151,7 +155,7 @@ Joint camera maps and scan replays live in `display_maps/`. Spaces and Sendspin 
 
 ## Managed devices
 
-[DeviceCapabilities](../packages/engine/src/wavefront_engine/devices.py) describes the controls available to the engine. Strand and display snapshots include a `capabilities` object. The H6870 has 250 logical pixels (`pixel_count`), 243 raw calibration addresses (`calibration_pixel_count`), an inclusive `kelvin_range` of 2000–9000 K, `onboard_scenes` and `status_readback`. A zero calibration count or a null Kelvin range means that feature is unavailable. Power, brightness, RGB and logical frame writes are common to all strands.
+[DeviceCapabilities](../packages/engine/src/wavefront_engine/devices.py) describes the controls available to the engine. Strand and display snapshots include a `capabilities` object. The H6870 has 250 logical pixels (`pixel_count`), 243 raw calibration addresses (`calibration_pixel_count`), an inclusive `kelvin_range` of 2000–9000 K, `onboard_scenes` and `status_readback`. The H6176 has 20, 40 or 60 logical pixels with the same number of calibration addresses. It supports the same white range and readback but has no onboard scenes. A zero calibration count or a null Kelvin range means that feature is unavailable. Power, brightness, RGB and logical frame writes are common to all strands.
 
 A driver can describe the display independently of calibration with `DeviceCapabilities(1, display_layout=DisplayLayout("point", ((0, 0, 0.5),)))`. A `point` has one position, a `strip` follows a path and an `area` places channels throughout a volume. Supply a position per logical pixel in frame order. X and Y range from −1 to 1, and height Z ranges from 0 to 1. Without an explicit layout the engine retains its strand and camera behavior.
 
@@ -171,6 +175,8 @@ Explicit white and onboard scene requests fail before changing preferences, stop
 
 [DeviceDriver](../packages/engine/src/wavefront_engine/devices.py) extends `FrameOutput` with synchronous control and lifecycle methods. The default [H6870Driver](../packages/engine/src/wavefront_engine/_h6870_output.py) owns its LAN client, translates status replies, sequences power and color changes, uploads scenes and tracks whether the controller is armed. It handles the hardware delays between packets. The engine decides when to render, which source can write and what to restore when it finishes.
 
+The [H6176 driver](../packages/engine/src/wavefront_engine/_h6176_output.py) caps streaming at 30 FPS. It sets hardware brightness to 100% before arming, scales each frame to the requested brightness and restores the requested hardware level after confirming release. This avoids hardware brightness writes during a stream.
+
 An H6870 can accept power and brightness while ignoring a solid color sent too soon after power-on. RGB and white use the same `colorwc` packet. When the strand is off or its initial power state is unknown, the driver allows 450 ms from power-on before sending either color. A switch from another mode counts time already spent waking up. Once the strand is awake, both edits use the usual 30 ms spacing after the power packet. Each edit initially sends one color packet. See [state updates](#state-updates) for the limited recovery rule.
 
 The driver tracks the last power command separately from subsequent status replies. During startup, an early off reply followed by an on reply preserves the original wake deadline. If the last reply still says off, the next solid color command allows a full 450 ms for startup. An explicit power-off clears the old deadline. The driver then waits for an off observation or a new power command before trusting an on reply for timing. Replies from polls that began before a newer power command or address change cannot update this timing state.
@@ -187,23 +193,23 @@ For a virtual device, supply a stable `device_id` (1–80 lowercase ASCII letter
 ]}
 ~~~
 
-Send the same device object to `POST /api/devices` for runtime registration. Only this endpoint generates a virtual ID when omitted. Device order, driver, size and geometry survive restart. Displayed frames and power state are transient. Driver and size are fixed when registering a strand.
+Send the same device object to `POST /api/devices` for runtime registration. Only this endpoint generates a virtual ID when omitted. Device order, driver, size and geometry survive restart. Displayed frames and power state are transient. To change an H6176 roll count after registration, supply the [startup override](STANDALONE.md#connect-an-h6176-outdoor-strip) for the same IP.
 
-The Web UI samples the selected virtual strand's displayed frame at most four times per second while **Control** is visible. Changing targets or leaving the tab cancels the request. Frames stay out of the normal WebSocket snapshots. The Web UI and Home Assistant use the target's capabilities for white and scene controls. Write-only lights report engine state in Home Assistant.
+For a selection of up to four virtual devices, **Control** samples the displayed frames and maps them to the saved positions by output ID. It shows the layout alone for physical outputs, larger selections or reduced motion. The [Library](USER_GUIDE.md#save-a-look) preview uses a separate rendered clip. Frames stay out of the normal WebSocket snapshots. The Web UI and Home Assistant use the target's capabilities for white and scene controls. Write-only lights report engine state in Home Assistant.
 
 ### Register an application driver
 
 The public `wavefront.engine` API includes the driver contracts (`CalibrationLayout`, `DeviceCapabilities`, `DeviceDriver`), logical frame types (`Frame`, `FrameOutput`, `RGB`, `check_frame_size`) and live audio inputs (`AudioState`, `SPECTRUM_BINS`). These are the same objects exported by the bundled device and rendering modules. An application can implement a driver using only the engine API, as shown in the [RGB stream example](../examples/rgb_output.py).
 
-An embedded application can supply a `DriverRegistry` to `EngineRuntime`. Import both from `wavefront.engine`. Call `registry.register("panel", create, validate=validate)` before constructing the runtime. Names start with a lowercase ASCII letter and contain up to 64 lowercase ASCII letters, digits or underscores. The registry reserves `h6870` and `virtual` for the built-in drivers. The default registry enables virtual outputs and enables `h6870` when the control library is installed. The application bundles both. The `in` membership test reports only enabled drivers. These drivers reject the custom `options` field. Duplicate registrations fail. Each runtime takes a copy of the registry. Configuration files select an existing factory by name and cannot import Python code.
+An embedded application can supply a `DriverRegistry` to `EngineRuntime`. Import both from `wavefront.engine`. Call `registry.register("panel", create, validate=validate)` before constructing the runtime. Names start with a lowercase ASCII letter and contain up to 64 lowercase ASCII letters, digits or underscores. The registry reserves `h6870`, `h6176` and `virtual`. The default registry enables virtual outputs and both Govee drivers when the control library is installed. The bundled application includes all three. The `in` membership test reports only enabled drivers. Of the built-ins, only `h6176` accepts `options` at registration. It supports an integer `rolls` from 1 to 3 and a boolean `gradient`. Duplicate registrations fail. Each runtime takes a copy of the registry. Configuration files select an existing factory by name and cannot import Python code.
 
-Select the drivers the host supports when constructing its registry. Use `DriverRegistry(builtins=("virtual",))` for virtual and application drivers or `DriverRegistry(builtins=())` for application drivers alone. With `h6870` disabled, automatic and manual discovery still run registered providers but never scan for Govee devices. LAN registration is unavailable. Disabled names remain reserved. The engine rejects a disabled driver in the initial or saved inventory before opening any drivers. Supply the registry on every restart.
+Select the drivers the host supports when constructing its registry. Use `DriverRegistry(builtins=("virtual",))` for virtual and application drivers or `DriverRegistry(builtins=())` for application drivers alone. Disable both Govee drivers to skip LAN scans and registration while retaining discovery for application drivers. Disabled names remain reserved. The engine rejects a disabled driver in the initial or saved inventory before opening any drivers. Supply the registry on every restart.
 
 In the standalone engine, the [installation adapter](../packages/engine/src/wavefront_engine/_installation.py) checks for the control package when Python first imports the engine. A missing package or an empty namespace directory left after uninstall leaves the virtual driver available. An import error inside an installed package propagates. A saved or configured LAN entry without control fails preflight with an installation hint. The bundled application uses its own copy of control regardless of which standalone wheels are installed.
 
 The engine binds built-in factories and the onboard scene catalog together in `engine/builtin_drivers.py`. H6870 currently supplies the only onboard catalog. Disabling it skips loading that catalog and returns empty scenes and favorites. This selection is independent of the current device inventory. Rendered effects, presets and palettes remain available.
 
-For offline validation, pass the same registry to `validate_device_entry(row, drivers=registry)` to honor its built-in selection. Passing a plain collection of custom driver names includes all installed built-ins. Both built-in names remain reserved even in an installation without the control library.
+For offline validation, pass the same registry to `validate_device_entry(row, drivers=registry)` to honor its built-in selection. Passing a plain collection of custom driver names includes all installed built-ins. All three built-in names remain reserved even in an installation without the control library.
 
 Both callbacks are synchronous and receive separate copies of a resolved `DriverConfig`. Keep `validate(config)` free of I/O and raise `ValueError` for invalid options. Validation is optional. At startup the engine validates the entire inventory before opening any drivers. The factory `create(config)` returns a new [DeviceDriver](../packages/engine/src/wavefront_engine/devices.py) per strand. If creation fails, the factory must release any resources it opened. After a successful return the engine owns the output, including cleanup if registration fails. Use the device's capabilities to declare its size and optional features.
 
@@ -224,11 +230,11 @@ For LAN devices, an explicit `device_id` in `engine.add_device()` requests a new
 
 ### Opt into command recovery
 
-By default, application drivers only receive readback probes after a command. To enable a corrective write, pass `recovery=policy` to `registry.register()` for a driver with status readback. The [recovery contracts](../packages/engine/src/wavefront_engine/engine/recovery.py) are exported from the engine API. The built-in [H6870 policy](../packages/engine/src/wavefront_engine/engine/h6870_recovery.py) applies only to that driver and model.
+By default, application drivers only receive readback probes after a command. To enable a corrective write, pass `recovery=policy` to `registry.register()` for a driver with status readback. The [recovery contracts](../packages/engine/src/wavefront_engine/engine/recovery.py) are exported from the engine API. The built-in [Govee policy](../packages/engine/src/wavefront_engine/engine/h6870_recovery.py) checks the driver and model together. It covers solid colors on both models and brightness during DDP or Art-Net on the H6870.
 
 `policy(edit, previous)` receives an immutable `RecoveryEdit` and a copy of the last observation. Return `None` to skip recovery, or a fresh `RecoveryPlan` subclass instance for that edit with field `solid` or `brightness` and a finite monotonic deadline (`int` or `float`). Keep planning, `observe()` and optional `confirm_previous()` fast and free of I/O. Return false from `observe()` to disarm the plan. A late confirmation may refine the baseline for the next command. During live playback, both edits must belong to the same lease. A failed policy callback cancels recovery.
 
-After a valid final mismatch, the engine checks the generation, target, device identity, live lease, deadline and runtime before calling `retry(driver)` once under the write lock. Return true after sending a correction to schedule read-only verification. The engine discards the plan even if the write fails. See [state updates](#state-updates) for the H6870 rules.
+After a valid final mismatch, the engine checks the generation, target, device identity, live lease, deadline and runtime before calling `retry(driver)` once under the write lock. Return true after sending a correction to schedule read-only verification. The engine discards the plan even if the write fails. See [state updates](#state-updates) for the Govee recovery rules.
 
 ### Discover devices
 
@@ -246,7 +252,7 @@ drivers.register(
 )
 ```
 
-Use `await engine.discover(driver="panel", timeout=2.5)` to run only that provider. Disable `auto_discover` to skip the startup scan. Automatic discovery, `await engine.discover()` and `POST /api/discover` run all available providers, beginning with LAN when H6870 is enabled. The virtual driver has no discovery service. Each scan returns the full device inventory. A repeated custom ID keeps the existing device and its saved settings.
+Use `await engine.discover(driver="panel", timeout=2.5)` to run only that provider. Disable `auto_discover` to skip the startup scan. Automatic discovery, `await engine.discover()` and `POST /api/discover` run all available providers, beginning with a single shared LAN scan when either Govee driver is enabled. Only replies for selected models can register devices. Discovery assumes three rolls for a new H6176. To specify a shorter run, [configure its roll count](STANDALONE.md#connect-an-h6176-outdoor-strip). The virtual driver has no discovery service. Each scan returns the full device inventory. A repeated custom ID keeps the existing device and its saved settings.
 
 Return an iterable of registration objects, even for a single result. The engine closes generator scans if registration fails. Providers run in worker threads and must enforce the requested timeout in seconds. Concurrent calls can overlap. The engine logs provider I/O failures and skips invalid replies. It persists valid registrations as they arrive. Cancelling a call or stopping the engine waits for accepted discovery work.
 
@@ -254,7 +260,7 @@ Return an iterable of registration objects, even for a single result. The engine
 
 `DeviceManager` holds the strand registry and publishes updates to WebSocket subscribers. Each `ManagedDevice` holds the engine's view of the strand and shares one driver and I/O lock across local streams, live sources and manual commands. On registration it tries to read device status when supported. A strand without readback is available immediately. It starts in the off state until activated, tracks subsequent power changes locally and leaves `last_seen` unset and `reported_state` empty. Later state changes generally reflect what the engine has sent to the controller.
 
-An onboard scene is uploaded and activated with `ptReal`. The controller then runs the effect. For streamed effects, the engine renders one RGB value per logical pixel. The H6870 driver maps its 250 colors to 243 addressable entries and sends `razer` frames. The default target is 30 FPS. The strand setting allows 5 FPS up to the configured maximum, which defaults to 50 FPS. Displays accept 10–50 FPS. Actual throughput depends on the host and workload.
+An onboard scene is uploaded and activated with `ptReal`. The controller then runs the effect. For streamed effects, the engine renders one RGB value per logical pixel. The H6870 driver maps its 250 colors to 243 addressable entries and sends `razer` frames. The default target is 30 FPS. The strand setting allows 5 FPS up to the configured maximum, which defaults to 50 FPS. Displays accept 10–50 FPS. Individual outputs still respect their driver limits. Actual throughput depends on the host and workload.
 
 ### Frame timing and display playback
 
@@ -329,7 +335,7 @@ Each strand's [FrameArbiter](../packages/engine/src/wavefront_engine/engine/arbi
 
 | Live Sync Priority | Eligible automatic sources, highest first |
 | --- | --- |
-| `sendspin` (H6870 and virtual default) | Published destination (23), armed selection (22), whole-engine Sendspin (20), DDP/Art-Net (12), WLED AudioSync (10) |
+| `sendspin` (Govee and virtual default) | Published destination (23), armed selection (22), whole-engine Sendspin (20), DDP/Art-Net (12), WLED AudioSync (10) |
 | `sendspin_targets` (Hue default) | Published displays and spaces (23), manually armed Sendspin selections (22) |
 | `wled_ddp` | DDP/Art-Net (15), WLED AudioSync (10) |
 | `off` | None |
@@ -344,7 +350,7 @@ The spatial renderer records beat edges when the bridge delivers a clock-aligned
 
 For established coordinated music outputs, a transient I/O error delays only the affected writer. Retries use the latest sample after waits of 50, 100, 200, 400 and 600 ms. A successful write resets the retry count. Each retry still requires fresh audio, the original control revision and a valid output lease. Failed writes never extend the lease. A first-write failure, a refused connection or an exhausted retry budget ends the coordinated session and releases the remaining outputs.
 
-Explicit commands can bypass Live Sync. A manual display effect runs at priority 5. Designer acquires a 2-second lease at priority 30 when **Send Live to Tree** is on. Display speech (31) takes precedence over Designer, and speech addressed to a specific strand (32) uses its own renderer even during display speech. Camera calibration (40) retains control through both.
+Explicit commands can bypass Live Sync. A manual display effect runs at priority 5. Designer acquires a 2-second lease at priority 30 when **Send live to** is on. Display speech (31) takes precedence over Designer, and speech addressed to a specific strand (32) uses its own renderer even during display speech. Camera calibration (40) retains control through both.
 
 The first live source saves the manual setting (power, RGB or white, scene, or stream). Higher-priority inputs can take over without replacing that saved setting. When the active input ends or expires, the next eligible lease holder can resume on its next frame. The engine restores the manual setting when the last live lease ends. Manual power-off suppresses automatic input and previews. Explicit speech and calibration can temporarily wake the strand.
 
@@ -352,7 +358,7 @@ Designer ownership belongs to the preview session on its selected strand. Camera
 
 ### Camera calibration
 
-The engine separates camera geometry from display assumptions. `effects/beacons.py` generates and decodes the identification patterns. `effects/reconstruction.py` takes indexed image observations and estimates camera poses, focal length, depth and support in a common frame with arbitrary scale. It only reports observed points. `effects/mapper_sfm.py` handles strand wiring, the tree axis, interpolation along the wire and normalization of the tree model. The original mapper imports remain available for existing callers.
+The engine separates camera geometry from display assumptions. `effects/beacons.py` generates and decodes the identification patterns. `effects/reconstruction.py` takes indexed image observations and estimates camera poses, focal length, depth and support in a common frame with arbitrary scale. It only reports observed points. `effects/mapper_sfm.py` uses the strand wiring and [selected geometry](MAPPING.md#choose-the-camera-geometry) to fit a tree, a strip path or a plane. The geometry applies to the entire calibration target. The original mapper imports remain available for existing callers.
 
 The [live mapper](../apps/server/src/server/static/mapper_live.js) requests a 1080p camera feed. It finds peaks before scaling to the 640-pixel tracking coordinates. Close peaks must have a dip in brightness between them. The browser reads at most one image per sample, up to 1920 pixels on the long edge and about two megapixels. Three consecutive samples over 25 ms reduce the processing limit to 1280 and then 640 pixels. The overlay and the coordinates sent to the engine stay in the same frame of reference. Camera images stay in the browser.
 
@@ -362,9 +368,9 @@ A live scan on `/ws/mapper` binds beacon indices to the ordered strands present 
 
 The [camera map decoder](../packages/engine/src/wavefront_engine/engine/camera_map.py) checks LED counts, positions, finite coordinates and observation counts before activation or file replacement. New maps include `calibration_layouts` in scan order. Each entry records the logical length and the raw address groups. A joint map stores one variable-length block per member. Reordering the display moves each block and its observation counts together in memory, including after a restart. The file keeps the original order.
 
-Changing membership clears pending fixed-angle captures. The decoder accepts older joint maps without layout data only for matching H6870 layouts. If a saved joint map has different wiring, different lengths or missing member IDs, the engine keeps the file and falls back to stacked geometry when joint mapping was selected. Restore the original strands and select **Joint Camera Map** to reuse their scan, or calibrate the new display.
+Changing membership clears pending fixed-angle captures. The decoder accepts older joint maps without layout data only for matching H6870 layouts. If a saved joint map has different wiring, different lengths or missing member IDs, the engine keeps the file and falls back to stacked geometry when joint mapping was selected. Restore the original strands and choose **Camera scan** in the display editor to reuse their scan, or calibrate the new display.
 
-Each target retains one live scan separately from its map in `scan_<map filename>`. Finish writes the ordered layouts and the exact bounded set of decoded keyframes supplied to the solver, including rejected solves with at least two keyframes. The engine checks the calibration revision and registration before writing. Export checks the original strand order and wiring, then omits the internal member IDs. Cancelling and previewing leave the file alone. Reverting removes it.
+Each target retains one live scan separately from its map in `scan_<map filename>`. Finish writes the geometry, ordered layouts and the exact bounded set of decoded keyframes supplied to the solver, including rejected solves with at least two keyframes. The engine checks the calibration revision and registration before writing. Export checks the original strand order and wiring, then omits the internal member IDs. A [refit](API.md#live-mapping) reuses the observations without reacquiring the lights and replaces the active map only on success. Refitting, cancelling and previewing leave the scan file alone. Reverting removes it.
 
 Before triangulation, both preview and final solves check one-bit corrections in the original raw address order. Each needs an exact or single-erasure decode of the same address in the previous or next beacon burst, less than 5% of the frame height away in aspect-corrected image coordinates. Corrections cannot confirm one another. `stats.unconfirmed_corrections` counts discarded readings before expansion to physical LEDs. The solver keeps the original view indices and burst numbers. Filtering leaves the replay unchanged.
 
@@ -458,7 +464,7 @@ Configuration is applied in order from built-in defaults to options file, enviro
 
 ### Select built-in drivers
 
-By default the runtime enables all installed built-ins allowed by its host.
+By default the runtime enables all installed built-ins allowed by its host. The bundled server includes `h6870`, `h6176` and `virtual`.
 Select a subset with `builtin_drivers` in the JSON options, add-on settings,
 `EngineConfig` or `RuntimeConfig`. The CLI and environment accept comma-separated
 names or `none`. For example, these three settings are equivalent.
@@ -506,7 +512,7 @@ The engine publishes valid observations throughout and leaves the offline counte
 
 #### Solid color recovery
 
-When an H6870 is already in solid RGB or white mode, a new solid color edit can trigger **one** extra `colorwc` packet. At least two fresh command checks, including the last, must still show the previous RGB and Kelvin combination, power on and the requested brightness. A timeout or malformed reply cannot supply evidence. A different color, power-off, newer edit, changed address or identity, live takeover, calibration, removal or shutdown cancels recovery. The check expires five seconds after dispatch so a delayed poll cannot apply an old color.
+When an H6870 or H6176 is already in solid RGB or white mode, a new solid color edit can trigger **one** extra `colorwc` packet. At least two fresh command checks, including the last, must still show the previous RGB and Kelvin combination, power on and the requested brightness. A timeout or malformed reply cannot supply evidence. A different color, power-off, newer edit, changed address or identity, live takeover, calibration, removal or shutdown cancels recovery. The check expires five seconds after dispatch so a delayed poll cannot apply an old color.
 
 By default the engine compares those checks with the last reported color. If two solid edits overlap, a late reply to the immediately preceding edit can establish the previous color. It must confirm that edit’s exact power, brightness, RGB and Kelvin on the same strand within its five-second window. For example, when a white confirmation arrives just after a request to return to RGB, the engine can compare fresh replies with that confirmed white. The late reply alone can never trigger a write.
 
@@ -516,7 +522,7 @@ Only the affected strand receives the extra packet. The engine never repeats the
 
 #### Brightness recovery during pixel streaming
 
-During direct DDP or Art-Net playback, a brightness-only edit has a separate, one-packet recovery rule. This includes a redundant `on: true` when power is already confirmed on and only brightness is sent. At least two command checks including the final one must show power on, the exact pre-edit brightness, and unchanged RGB and Kelvin. The same lease must remain active. Renewals keep its ID, but a stream restarting after expiry gets a new ID even before the next maintenance tick. A different level, a newer command, a released lease, a source change or shutdown cancels the correction. The five-second deadline and read-only verification after recovery also apply here. Recovery never rearms streaming or resends pixels. The engine waits for status on a maintenance worker without holding the strand's write lock.
+On an H6870 during direct DDP or Art-Net playback, a brightness-only edit has a separate, one-packet recovery rule. This includes a redundant `on: true` when power is already confirmed on and only brightness is sent. At least two command checks including the final one must show power on, the exact pre-edit brightness, and unchanged RGB and Kelvin. The same lease must remain active. Renewals keep its ID, but a stream restarting after expiry gets a new ID even before the next maintenance tick. A different level, a newer command, a released lease, a source change or shutdown cancels the correction. The five-second deadline and read-only verification after recovery also apply here. Recovery never rearms streaming or resends pixels. The engine waits for status on a maintenance worker without holding the strand's write lock.
 
 ### Virtual WLED
 

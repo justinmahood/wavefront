@@ -13,6 +13,8 @@ python apps/cli/tree_3d.py export-xlights --out ./tree.xmodel
 
 ## Control an H6870 directly
 
+These direct streaming and scene tools target H6870 strands. For an H6176 outdoor strip, [use the Wavefront server](../../docs/STANDALONE.md#connect-an-h6176-outdoor-strip) with the appropriate roll count.
+
 Enable **LAN Control** in Govee Home. Stop other engines and controllers for this strand first. Replace the IP address in both commands. The first reads status and the second starts an onboard scene.
 
 ```bash
