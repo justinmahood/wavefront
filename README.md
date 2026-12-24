@@ -46,7 +46,7 @@ Design effects on your phone, sync a room to music or trigger scenes from Home A
 
 ## Adjust an effect during playback
 
-In [Control](docs/USER_GUIDE.md#control-a-display), you can rotate the 3D preview and try a new palette or speed while the lights keep playing. Choose **Apply** to update the running effect.
+Wavefront opens [Next](apps/server/README.md#review-the-new-control-page) by default. In **Control**, choosing an effect changes the selected lights immediately. Use **Edit a copy** to try changes privately in **Library**. The older clients remain available at `/home` and `/advanced`.
 
 ![Wavefront’s Control screen showing Spin at 50% speed with the Aurora palette and brightness at 70%. The 3D preview appears beside the effect picker.](docs/images/control-spin.png)
 
@@ -65,7 +65,7 @@ For existing installations, [update the launch command, Python imports, storage 
 **Already using an earlier version?** The app and integration now both use the ID `wavefront`. [Move existing data before starting the new app and reconnect the integration](docs/HOME_ASSISTANT.md#upgrading-an-existing-installation).
 
 1. On Home Assistant OS, [add the stable app repository][wavefront-app] or [use beta](docs/HOME_ASSISTANT.md#beta-releases-and-changing-channels), install **Wavefront** and choose **Start → Open Web UI**. With Home Assistant Container, [run the engine separately](docs/STANDALONE.md#connect-from-another-host).
-2. In **Setup → Add lights**, [connect an H6870](docs/USER_GUIDE.md#connect-an-h6870), [select paired Hue lights](docs/HUE.md#choose-individual-lights) or [add a virtual tree](docs/USER_GUIDE.md#add-a-virtual-tree). Try **Control → Color → Set color**.
+2. In **Maps & devices → Add lights**, [connect an H6870](docs/USER_GUIDE.md#connect-an-h6870), [select paired Hue lights](docs/HUE.md#choose-individual-lights) or [add a virtual tree](docs/USER_GUIDE.md#add-a-virtual-tree). Select the display and try **Control → Solid color**.
 3. For automations, [download Wavefront through HACS][wavefront-hacs] and restart Home Assistant Core. [Add the integration][wavefront-integration] using `http://localhost:8099` for the same-host app or [the engine URL reachable from Core](docs/HOME_ASSISTANT.md#choose-the-engine-url).
 
 [wavefront-app]: https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fjustinmahood%2Fwavefront%23stable

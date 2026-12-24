@@ -8,7 +8,9 @@ Open Wavefront through [Home Assistant](HOME_ASSISTANT.md) or the [standalone se
 
 ## Find your way around
 
-Tap the name at the top of **Control** to choose a display or saved space. **Music** and **Create** follow your choice. This browser remembers it. **Setup** lets you edit layouts without changing the playback selection.
+Wavefront now opens [Next](../apps/server/README.md#review-the-new-control-page). Choose a display or Space in **Control**. **Effects** plays immediately. **Music effects** configures the response to incoming music. Use **Library** for private edits and **Maps & devices** for setup.
+
+The walkthroughs below use the earlier Home client at `/home`, where **Music** and **Create** follow the selected display. The original advanced console is at `/advanced`.
 
 | You have | Wavefront calls it | Example |
 | --- | --- | --- |

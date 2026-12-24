@@ -1,6 +1,21 @@
 'use strict';
 
 (() => {
+  if (location.pathname.endsWith('/')) {
+    // Only the browser sees fragments from old Home and Advanced bookmarks.
+    const suffix = location.search + location.hash;
+    if (['#control', '#music', '#create', '#setup'].includes(location.hash)) {
+      location.replace('./home' + suffix);
+      return;
+    }
+    if (['#mapper', '#designer', '#scenes', '#displays', '#spaces', '#playback'].includes(location.hash)) {
+      location.replace('./advanced' + suffix);
+      return;
+    }
+    // Preserve the ingress prefix and avoid creating an Advanced /?target= URL.
+    history.replaceState(history.state, '', './next' + suffix);
+  }
+
   const get = id => document.getElementById(id);
   const state = createCurrentState();
   const showStage = createCurrentStage(get('map'), get('reset'), get('evidence'));
