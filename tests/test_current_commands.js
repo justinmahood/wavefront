@@ -122,7 +122,12 @@ test('optimistic playback status keeps commands guarded without a device reply',
     assert.throws(() => ui.controlRequest(c, {light: {on: false}}));
   }
   assert.throws(() => ui.controlRequest(external, {take: true}));
-  assert.throws(() => ui.controlRequest(direct, {stop: true}));
+  assert.throws(() => ui.controlRequest(external, {stop: true}));
+  assert.deepEqual(plain(ui.controlRequest(direct, {stop: true})), {method: 'POST', path: 'control/stop',
+    body: {targets: [{target_id: tree, if_control: wave.guard}]}});
+  // The selected member is reachable, but takeover would also stop a silent sibling.
+  const member = observe(upper, wave, null, {change(info) { info.live_displays[1].reachable = false; }});
+  assert.equal(member.takeover, false);
 });
 
 test('an owned animation stays editable through lost and recovered status replies', async () => {
@@ -134,7 +139,9 @@ test('an owned animation stays editable through lost and recovered status replie
       const c = current(missing);
       assert.ok(c.editable);
       assert.equal(c.canWrite, false);
-      assert.equal(c.stop, false);
+      assert.equal(c.stop, true);
+      assert.deepEqual(plain(ui.controlRequest(c, {stop: true})), {method: 'DELETE', path: 'playback',
+        body: {session_id: run.playback_id}});
       assert.throws(() => ui.controlRequest(c, {light: {brightness: 10}}));
       const sent = [];
       await ui.runControl(c, {animation}, () => c, async () => current(0), r => sent.push(plain(r)));
@@ -155,9 +162,33 @@ test('a silent direct stream keeps its edit guard and never authorizes a differe
   assert.equal(direct.canWrite, false);
   const writes = [];
   const next = observe(tree, {...run, guard: 'different'}, null, {change});
-  await assert.rejects(ui.runControl(direct, {animation}, () => direct, async () => next,
-    r => writes.push(r)), /changed/);
+  for (const action of [{animation}, {stop: true}]) {
+    await assert.rejects(ui.runControl(direct, action, () => direct, async () => next,
+      r => writes.push(r)), /changed/);
+  }
   assert.equal(writes.length, 0);
+});
+
+test('Stop with no replies stays pinned to the reviewed session', async () => {
+  const change = info => { for (const row of info.live_displays) row.reachable = false; };
+  const options = {change, sessions: [session(wave)]};
+  const before = observe(tree, wave, null, options);
+  const replacement = {...wave, playback_id: 'new'};
+  const sent = [];
+  for (const next of [
+    observe(tree, replacement, null, {change, sessions: [session(replacement)]}),
+    observe(tree, wave, null, {...options, disconnect: true}),
+    observe(tree, wave, null, {...options, catalog: {...catalog, revision: 'stale'}}),
+    observe(tree, wave, null, {...options, sessions: [{...session(wave), device_ids: ['upper']}]}),
+    observe(tree, wave, ddp, options),
+    observe(tree, wave, null, {...options, change(info) {
+      change(info);
+      info.live_displays[0].state_pending = true;
+    }}),
+  ]) {
+    await assert.rejects(ui.runControl(before, {stop: true}, () => before, async () => next, r => sent.push(r)));
+  }
+  assert.equal(sent.length, 0);
 });
 
 test('missing replies never authorize starting, taking over or editing a stale or failed animation', () => {

@@ -2182,9 +2182,20 @@ function exerciseAnimationWithMissingStatus(info, session, catalog) {
     if (options.body && !url.endsWith('/preview')) {
       const body = JSON.parse(options.body);
       writes.push({url, method: options.method, body});
-      if (url !== './api/playback' || options.method !== 'PATCH' || body.session_id !== session.session_id) {
-        throw new Error('Unexpected write');
+      if (url !== './api/playback' || body.session_id !== session.session_id) throw new Error('Wrong session');
+      if (options.method === 'DELETE') {
+        info.active_runs = [];
+        for (const row of info.live_displays) {
+          if (row.control.playback_id !== body.session_id) continue;
+          row.control = {mode: 'idle', actions: []};
+          row.source = {kind: 'direct', target_id: row.id};
+          row.mode = 'color';
+          row.effect = '';
+        }
+        session = null;
+        return {ok: true, json: async () => ({state: 'stopped'})};
       }
+      if (options.method !== 'PATCH') throw new Error('Unexpected write');
       Object.assign(session, {effect: body.effect, style: body.style, speed_mps: body.speed_mps});
       info.active_runs[0].effect = body.effect;
       for (const row of info.live_displays) {
@@ -2194,7 +2205,7 @@ function exerciseAnimationWithMissingStatus(info, session, catalog) {
       }
       return {ok: true, json: async () => structuredClone(session)};
     }
-    const data = {info, spaces: catalog, displays: {devices: [], displays: []}, playback: {sessions: [session]}};
+    const data = {info, spaces: catalog, displays: {devices: [], displays: []}, playback: {sessions: session ? [session] : []}};
     return {ok: true, json: async () => structuredClone(data[url.slice(6)] || {})};
   };
   addEventListener('load', async () => {
@@ -2208,8 +2219,8 @@ function exerciseAnimationWithMissingStatus(info, session, catalog) {
       check(get('members').textContent.includes('Status unavailable'), 'missing status detail');
       check(!rings().matches(':disabled') && !get('browse').disabled, 'animation locked');
       check(!get('speed').matches(':disabled'), 'speed locked');
-      check(get('power').matches(':disabled') && get('color').matches(':disabled') && get('stop').hidden,
-        'hardware or stop controls unlocked');
+      check(get('power').matches(':disabled') && get('color').matches(':disabled'), 'hardware unlocked');
+      check(!get('stop').hidden && !get('stop').disabled, 'stop locked');
       rings().click();
       await wait();
       check(writes.length === 1 && writes[0].body.effect === '3D: Rings' &&
@@ -2219,10 +2230,16 @@ function exerciseAnimationWithMissingStatus(info, session, catalog) {
       await wait();
       check(writes.length === 2 && writes[1].body.effect === catalog.wave_effect &&
         writes[1].body.speed_mps === 1 && get('effect').textContent === 'Wave', 'undo did not restore Wave');
+      info.live_displays[0].reachable = false;
       info.live_displays[1].control.health = 'degraded';
       socket.emit();
       await wait();
       check(rings().matches(':disabled') && get('browse').disabled, 'delivery failure did not lock edits');
+      check(!get('stop').hidden && !get('stop').disabled, 'stop locked with both outputs silent');
+      get('stop').click();
+      await wait();
+      check(writes.length === 3 && writes[2].method === 'DELETE' &&
+        writes[2].body.session_id === 'original' && get('stop').hidden, 'stop missed the active session');
       document.body.dataset.result = 'pass';
     } catch (error) {
       document.body.dataset.result = error.stack;

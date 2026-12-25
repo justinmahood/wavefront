@@ -28,7 +28,9 @@ class GoveeLanDriver:
     def read_status(self) -> dict[str, Any]:
         with self._power_lock:
             seq = self._power_seq
-        raw = self.client.get_status(timeout=1.0)
+        return self._record_status(self.client.get_status(timeout=1.0), seq)
+
+    def _record_status(self, raw: dict | None, seq: int) -> dict[str, Any]:
         if not isinstance(raw, dict) or type(raw.get("onOff")) is not int or raw["onOff"] not in (0, 1):
             raise ValueError("missing power status")
         reported: dict[str, Any] = {"on": bool(raw["onOff"])}
