@@ -125,6 +125,68 @@ test('optimistic playback status keeps commands guarded without a device reply',
   assert.throws(() => ui.controlRequest(direct, {stop: true}));
 });
 
+test('an owned animation stays editable through lost and recovered status replies', async () => {
+  for (const [id, run] of [[tree, wave], [space, shared]]) {
+    const current = missing => observe(id, run, null, {sessions: [session(run)], change(info) {
+      for (const [i, row] of info.live_displays.entries()) row.reachable = i >= missing;
+    }});
+    for (const missing of [1, run.device_ids.length]) {
+      const c = current(missing);
+      assert.ok(c.editable);
+      assert.equal(c.canWrite, false);
+      assert.equal(c.stop, false);
+      assert.throws(() => ui.controlRequest(c, {light: {brightness: 10}}));
+      const sent = [];
+      await ui.runControl(c, {animation}, () => c, async () => current(0), r => sent.push(plain(r)));
+      assert.deepEqual(sent, [{method: 'PATCH', path: 'playback', body: {session_id: 'original', ...animation}}]);
+    }
+  }
+});
+
+test('a silent direct stream keeps its edit guard and never authorizes a different run', async () => {
+  const change = info => {
+    for (const row of info.live_displays.slice(0, 2)) {
+      Object.assign(row, {mode: 'stream', source: {kind: 'direct'}, effect: '3D: Spin', reachable: false});
+    }
+  };
+  const run = {...wave, effect: '3D: Spin', guard: 'opaque'};
+  const direct = observe(tree, run, null, {change});
+  assert.equal(ui.controlRequest(direct, {animation}).body.if_control, 'opaque');
+  assert.equal(direct.canWrite, false);
+  const writes = [];
+  const next = observe(tree, {...run, guard: 'different'}, null, {change});
+  await assert.rejects(ui.runControl(direct, {animation}, () => direct, async () => next,
+    r => writes.push(r)), /changed/);
+  assert.equal(writes.length, 0);
+});
+
+test('missing replies never authorize starting, taking over or editing a stale or failed animation', () => {
+  const silent = info => { info.live_displays[0].reachable = false; };
+  const options = {change: silent, sessions: [session(wave)]};
+  for (const c of [
+    observe(tree, null, null, {change: silent}),
+    observe(tree, wave, {...music, phase: 'playing'}, options),
+    observe(upper, wave, null, options),
+    observe(tree, shared, null, {change: silent, sessions: [session(shared)]}),
+    observe(tree, wave, null, {...options, catalog: {...catalog, revision: 'stale'}}),
+    observe(tree, wave, null, {...options, disconnect: true}),
+    observe(tree, wave, null, {...options, sessions: [{...session(wave), state: 'waiting'}]}),
+    observe(tree, {...wave, phase: 'waiting'}, null, {...options, sessions: [{...session(wave), state: 'waiting'}]}),
+    observe(tree, wave, null, {...options, sessions: [{...session(wave), audio_requirement: 'required'}]}),
+    observe(tree, wave, null, {...options, change(info) {
+      silent(info);
+      info.live_displays[1].state_pending = true;
+    }}),
+    observe(tree, wave, null, {...options, change(info) {
+      silent(info);
+      info.live_displays[0].control.health = 'degraded';
+    }}),
+  ]) {
+    assert.ok(!c.editable && !c.takeover && !c.free);
+    assert.throws(() => ui.controlRequest(c, {animation}));
+  }
+});
+
 test('waiting sessions reserve the outputs through silence and cannot become manual edits', () => {
   const reserved = {...session(shared), state: 'waiting', audio_requirement: 'required', inputs: {audio: 'sendspin'}};
   const c = observe(space, null, null, {sessions: [reserved]});

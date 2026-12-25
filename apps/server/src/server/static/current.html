@@ -154,7 +154,7 @@
               <input type="range" id="speed">
             </div>
             <label id="pulseOrigin" hidden>Pulse from<select id="origin"></select></label>
-            <section id="tuning" hidden aria-labelledby="tuneTitle">
+            <fieldset id="tuning" hidden aria-labelledby="tuneTitle">
               <h3 class="eyebrow" id="tuneTitle"></h3>
               <div id="audioTuning" hidden>
                 <div class="level">
@@ -171,7 +171,7 @@
                 <input type="range" min="-180" max="180" id="front_yaw_deg">
               </div>
               <p>Rotates directional effects. The saved map stays in place.</p>
-            </section>
+            </fieldset>
           </fieldset>
           <template id="ignoreTemplate">
             <button type="button" class="ignoreMusic" value="">
@@ -184,7 +184,7 @@
           <fieldset id="controls" disabled>
             <div id="effects" aria-label="Choose an effect"></div>
             <p id="syncBeatNote" hidden>60 BPM · One cyan beat, then three white. Watch for all lights to turn on together.</p>
-            <section class="solids" id="solids">
+            <fieldset class="solids" id="solids" disabled>
               <div class="eyebrow">Solid color</div>
               <div id="colors">
                 <label class="color-wheel" title="Choose a color"><input id="color" type="color" aria-label="Choose a solid color"></label>
@@ -195,7 +195,7 @@
               </div>
               <button id="recall" hidden>Recall saved color and brightness</button>
               <select id="scene" aria-label="Onboard scene" hidden></select>
-            </section>
+            </fieldset>
           </fieldset>
           <a id="musicLink" hidden>Destination settings</a>
         </div>

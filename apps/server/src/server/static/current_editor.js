@@ -379,7 +379,8 @@ function createCurrentEditor(state, get, element, refresh, navigate, redraw) {
       message('The lights changed. Review the new output before continuing.', true);
     }
     undo.disabled = true;
-    tools.disabled = adjustments.disabled = waiting || locked || !c.canWrite;
+    tools.disabled = adjustments.disabled = waiting || locked || !(c.canWrite || c.editable);
+    get('solids').disabled = get('tuning').disabled = waiting || locked || !c.canWrite;
     power.disabled = locked || !playback.canWrite;
     get('browse').disabled = tools.disabled;
     get('retrySave').hidden = !view?.target.unsaved_preferences || copying;
@@ -395,7 +396,7 @@ function createCurrentEditor(state, get, element, refresh, navigate, redraw) {
           inverse.signature && inverse.signature !== current.signature) inverse = null;
       else {
         inverse.signature = current.signature;
-        undo.disabled = !current.canWrite;
+        undo.disabled = inverse.action.animation ? !current.editable : !current.canWrite;
         undo.title = 'Undo ' + inverse.label + ' on ' + view.name;
       }
     }
@@ -412,6 +413,7 @@ function createCurrentEditor(state, get, element, refresh, navigate, redraw) {
     take.textContent = playback.take ? 'Take control' : view.space ? 'Take over Space' : 'Take over display';
     const hint = get('access');
     hint.textContent = (tabs.musicSelected || copying || view.warningNames.length) ? '' :
+      c.editable && !c.canWrite ? 'You can change the animation. Some light controls are unavailable.' :
       view.playing && view.members.some(m => m.row?.reachable === false) ? 'Some controls are unavailable. See Output details.' :
       view.target.fixed && !view.target.complete ? 'This layout uses part of a device. Review unselected lights in Playback & inputs.' :
       c.takeover ? view.space ? 'Individual displays are playing. Edit them above or start one effect across this Space.' :

@@ -132,7 +132,7 @@ dialog::backdrop { background:#060610b0; backdrop-filter:blur(5px) }
 #access { padding:12px 0; margin:0; line-height:1.55 }
 #access:empty { display:none }
 #syncBeatNote { color:var(--muted); font-size:13px; line-height:1.55; margin:14px 0 }
-#controls,#powerRow,#adjustments { border:0; min-width:0; padding:0; margin:0 }
+#controls,#powerRow,#adjustments,#tuning,#solids { border:0; min-width:0; padding:0; margin:0 }
 #controls { padding-bottom:20px }
 #powerRow { margin:0 0 10px }
 #powerRow:disabled,#adjustments:disabled,#controls:disabled { opacity:.5 }
@@ -151,7 +151,7 @@ input.mixed:not(:active) { opacity:.55 }
 #effects button { display:grid; gap:6px; align-content:start; padding:6px; border-radius:11px; overflow-wrap:anywhere; text-align:center; background:#1c1d2a; font-size:13px }
 #effects canvas { width:100%; height:clamp(50px,4.7vw,80px); object-fit:cover; border-radius:7px }
 :is(#effects,dialog) button[aria-pressed=true] { background:var(--active); box-shadow:inset 0 0 0 1.5px var(--accent); color:var(--accent) }
-.solids { padding-top:16px; margin-top:10px; border-top:1px solid var(--line) }
+#solids { padding-top:16px; margin-top:10px; border-top:1px solid var(--line) }
 #colors,#tools { display:flex; align-items:center; gap:10px }
 #colors { justify-content:space-between; padding-top:12px; gap:6px }
 #colors button,.color-wheel { width:min(10%,42px); aspect-ratio:1; border-radius:50%; position:relative }
