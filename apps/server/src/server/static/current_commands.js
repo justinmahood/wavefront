@@ -28,19 +28,20 @@ function currentControl(state, id, catalog) {
     const matches = owner && devices.length === owner.members.length &&
       owner.members.every(m => devices.includes(m.row?.local_id));
     const stable = (run.phase === 'playing' || run.phase === 'waiting') &&
-      !owner?.members.some(m => m.row?.state_pending || m.row?.reachable === false);
-    const stoppable = matches && stable && (session ?
+      !owner?.members.some(m => m.row?.state_pending);
+    const bound = matches && stable && (session ?
       session.device_ids.length === devices.length && session.device_ids.every(k => devices.includes(k)) &&
         session.state === run.phase && session.effect === run.effect :
       !!run.guard && run.actions?.includes('stop') && owner.target.control?.guard === run.guard);
-    return {run, owner, session, stoppable};
+    const stoppable = bound && !owner.members.some(m => !m.row || m.row.reachable === false);
+    return {run, owner, session, bound, stoppable};
   });
   const own = claims.length === 1 && claims[0].run.owner_target_id === id && exact(claims[0].run)
     ? claims[0] : null;
   const visitor = visitors.length === 1 && visitors[0].owner_target_id === id &&
     exact(visitors[0]) ? visitors[0] : null;
   const take = visitor && view.actions.includes('take_control') && takeControlRequest(visitor, id);
-  const busy = members.some(m => m.row?.state_pending || m.row?.reachable === false || !m.row);
+  const busy = members.some(m => !m.row || m.row.state_pending);
   const unknown = members.some(m => {
     if (!m.row) return true;
     const c = m.row.control;
@@ -51,7 +52,8 @@ function currentControl(state, id, catalog) {
   });
   const layout = destination && !destination.issue && (space || destination.complete && exact(destination)) &&
     catalog.revision === state.revision && catalog.display_revision;
-  const available = !!layout && !busy && !unknown && !view.actual && !target.state_pending;
+  const currentLayout = !!layout && !busy && !unknown && !view.actual && !target.state_pending;
+  const available = currentLayout && !members.some(m => m.row.reachable === false);
   const free = available && !visitors.length && !claims.length;
   const stop = available && !visitors.length && own?.stoppable;
   const takeover = available && !visitors.length && !own && claims.length > 0 &&
@@ -59,7 +61,12 @@ function currentControl(state, id, catalog) {
     claims.every(c => c.stoppable && c.run.owner_target_id && c.run.owner_target_id !== id);
   const session = own?.session;
   const run = own?.run;
-  const editable = stop && !view.problem && (session ?
+  // Changing an existing renderer uses its session ID or direct guard. It
+  // needs no hardware observation and cannot start a replacement session.
+  const streaming = view.playing && view.owner === id && run?.health !== 'degraded' &&
+    members.every(m => m.row.control?.mode === 'direct' && m.row.control.playback_id === run?.playback_id);
+  const editable = currentLayout && !visitors.length && own?.bound && run.phase === 'playing' &&
+    !view.problem && (available || streaming) && (session ?
     !session.audio_source && session.audio_requirement !== 'required' :
     run.actions.includes('edit') && target.control?.actions.includes('edit'));
   const active = visitors.length ? null : session || view.playback;
@@ -83,8 +90,9 @@ function currentControl(state, id, catalog) {
   const signature = JSON.stringify([identity, tuning, target.unsaved_preferences, effect, style, metric,
     visitors.map(v => v.effect),
     claims.map(({run, session}) => [run.phase, run.effect, run.actions, session?.input_guard, session?.style]),
+    // A readback change alone should not invalidate an in-flight animation edit.
     members.map(m => [m.owner, m.session, m.source?.kind, m.title, m.row?.brightness, m.row?.on, m.row?.rgb,
-      m.row?.kelvin, m.problem])]);
+      m.row?.kelvin, editable && m.streaming ? '' : m.problem])]);
   return {view, catalog, claims, session, run, effect, style, metric, brightness, free, stop, takeover,
     take: available && take, editable, canWrite: free || stop && !view.problem && run.phase === 'playing',
     available, visitors,

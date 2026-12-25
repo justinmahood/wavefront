@@ -2171,6 +2171,82 @@ test('Control follows the owner and returns to the same display without writes',
   await runBrowserPages(t, {'/': html, '/next': html}, ['/', '/next?target=display%3Atree'], '/ingress/key');
 });
 
+function exerciseAnimationWithMissingStatus(info, session, catalog) {
+  let socket;
+  const writes = [];
+  window.WebSocket = class {
+    constructor() { socket = this; }
+    emit() { this.onmessage({data: JSON.stringify(info)}); }
+  };
+  window.fetch = async (url, options = {}) => {
+    if (options.body && !url.endsWith('/preview')) {
+      const body = JSON.parse(options.body);
+      writes.push({url, method: options.method, body});
+      if (url !== './api/playback' || options.method !== 'PATCH' || body.session_id !== session.session_id) {
+        throw new Error('Unexpected write');
+      }
+      Object.assign(session, {effect: body.effect, style: body.style, speed_mps: body.speed_mps});
+      info.active_runs[0].effect = body.effect;
+      for (const row of info.live_displays) {
+        if (row.control.playback_id !== body.session_id) continue;
+        row.control.effect = body.effect;
+        if (row.source) row.source.effect_id = body.effect;
+      }
+      return {ok: true, json: async () => structuredClone(session)};
+    }
+    const data = {info, spaces: catalog, displays: {devices: [], displays: []}, playback: {sessions: [session]}};
+    return {ok: true, json: async () => structuredClone(data[url.slice(6)] || {})};
+  };
+  addEventListener('load', async () => {
+    const get = id => document.getElementById(id);
+    const wait = () => new Promise(resolve => setTimeout(resolve, 160));
+    const check = (ok, message) => { if (!ok) throw new Error(message); };
+    const rings = () => get('effects').querySelector('[value="3D: Rings"]');
+    try {
+      socket.emit();
+      await wait();
+      check(get('members').textContent.includes('Status unavailable'), 'missing status detail');
+      check(!rings().matches(':disabled') && !get('browse').disabled, 'animation locked');
+      check(!get('speed').matches(':disabled'), 'speed locked');
+      check(get('power').matches(':disabled') && get('color').matches(':disabled') && get('stop').hidden,
+        'hardware or stop controls unlocked');
+      rings().click();
+      await wait();
+      check(writes.length === 1 && writes[0].body.effect === '3D: Rings' &&
+        get('effect').textContent === 'Rings', 'effect not updated in place');
+      check(!get('undo').disabled, 'animation undo locked');
+      get('undo').click();
+      await wait();
+      check(writes.length === 2 && writes[1].body.effect === catalog.wave_effect &&
+        writes[1].body.speed_mps === 1 && get('effect').textContent === 'Wave', 'undo did not restore Wave');
+      info.live_displays[1].control.health = 'degraded';
+      socket.emit();
+      await wait();
+      check(rings().matches(':disabled') && get('browse').disabled, 'delivery failure did not lock edits');
+      document.body.dataset.result = 'pass';
+    } catch (error) {
+      document.body.dataset.result = error.stack;
+    }
+  });
+}
+
+test('Control changes and undoes a playing animation when device status is unavailable', browser, async t => {
+  const {snapshot, tree, strands, wave} = require('./current_fixture');
+  const assets = path.resolve(__dirname, '../apps/server/src/server/static');
+  const initial = snapshot(wave);
+  initial.live_displays[1].reachable = false;
+  const session = {session_id: wave.playback_id, target_id: tree, device_ids: strands, state: 'playing',
+    effect: wave.effect, speed_mps: 1, style: {speed: 40, palette: 'Default', custom_colors: []}};
+  const catalog = {display_revision: 'd1', revision: 'v1', preview_effects: [wave.effect, '3D: Rings'],
+    wave_effect: wave.effect, displays: [{id: tree, device_ids: strands, complete: true}],
+    spaces: [], palettes: {Default: []}};
+  const args = [initial, session, catalog].map(v => JSON.stringify(v)).join(',');
+  const script = '(' + exerciseAnimationWithMissingStatus + ')(' + args + ')';
+  const html = fs.readFileSync(path.join(assets, 'current.html'), 'utf8')
+    .replace('<head>', '<head><script>' + script + '</script>');
+  await runBrowserPages(t, {'/next': html}, ['/next?target=display%3Atree'], '/ingress/key');
+});
+
 function exerciseControlEdits(initial, replacement, catalog) {
   let socket, info = initial;
   const writes = [];

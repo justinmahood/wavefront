@@ -15,7 +15,7 @@ Start with one strand, one engine and a solid color. Use the Web UI before addin
 
 ## A display is playing but some controls are unavailable
 
-**Playing** means Wavefront is running the effect without a reported frame write error. A device can keep showing the effect while its status is unavailable. In **Control**, look under **Output details** for **Status unavailable** next to the device name. Controls that depend on a fresh reply remain disabled until the device responds.
+**Playing** means Wavefront is running the effect without a reported frame write error. A device can keep showing the effect while its status is unavailable. In **Control**, look under **Output details** for **Status unavailable** next to the device name. You can still change the effect, speed or palette on the display or Space running your animation. Power, brightness, solid color, Stop and takeover still require device status. If a Space owns the animation, open that Space to edit it.
 
 **Delivery error** means Wavefront encountered an error writing frames. Control names the affected outputs. A successful write clears that error. If all devices are unreachable and there is no active stream, the display shows **Offline**.
 
