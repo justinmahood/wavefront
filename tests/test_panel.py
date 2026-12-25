@@ -64,12 +64,14 @@ class TestPanel(IsolatedAsyncioTestCase):
 
     async def test_supervisor_peer_only(self):
         async with TestClient(TestServer(create_panel(self.origin))) as panel:
-            for path in ("/", "/api/info", "/ws", "/static/current.js"):
+            for path in ("/", "/api/info", "/ws", "/static/current.js", "/manifest.webmanifest", "/sw.js"):
                 response = await panel.get(path, headers={"X-Forwarded-For": "172.30.32.2"})
                 self.assertEqual(response.status, 403)
             self.assertEqual(self.calls, [])
 
     async def test_workspace_documents_and_assets_do_not_need_an_engine(self):
+        for path in ("/manifest.webmanifest", "/sw.js", "/static/pwa.js"):
+            self.assertEqual((await self.panel.get(path)).status, 200)
         for path in ("/", "/next?tab=library", "/next?tab=maps", "/next?target=display%3Atree"):
             page = await (await self.panel.get(path)).text()
             self.assertIn('id="maps"', page)

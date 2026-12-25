@@ -76,7 +76,7 @@ packages = [
 
 [tool.setuptools.package-data]
 wavefront = ["py.typed", "bridges/py.typed"]
-"wavefront.server" = ["static/*.html", "static/*.css", "static/*.js", "static/*.svg", "static/*.png"]
+"wavefront.server" = ["static/*.html", "static/*.css", "static/*.js", "static/*.svg", "static/*.png", "static/*.webmanifest"]
 "wavefront.protocol" = ["py.typed", "scenes_h6870_raw.json"]
 "wavefront.hue_control" = ["py.typed"]
 "wavefront.rendering" = ["py.typed"]

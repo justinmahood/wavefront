@@ -4,7 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0e14">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Wavefront">
   <title>Wavefront</title>
+  <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" type="image/png" href="./static/icon.png">
   <link rel="apple-touch-icon" href="./static/icon.png">
   <script>
@@ -15,6 +19,7 @@
   </script>
   <link rel="stylesheet" href="./static/home.css">
   <link rel="stylesheet" href="./static/layout_dialogs.css">
+  <script defer src="./static/pwa.js"></script>
   <script defer src="./static/home_stage.js"></script>
   <script defer src="./static/home_library.js"></script>
   <script defer src="./static/position_editor.js"></script>
@@ -55,6 +60,7 @@
             <a class="item" href="./advanced#playback"><svg viewBox="0 0 24 24"><path d="M5 3v18l15-9z"/></svg><span>Playback<small>Live sessions and space layouts</small></span></a>
             <a class="item" id="mapperLink" href="./advanced#mapper"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3ZM7 4v16m10-16v16M3 9h18"/></svg><span>Devices &amp; maps<small>Connections and camera calibration</small></span></a>
             <a class="item" id="controlsLink" href="./advanced#control"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18M8 4v4m7 2v4m-5 2v4"/></svg><span>Advanced controls<small>Device controls, speech and sync</small></span></a>
+            <button class="item" id="installApp" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Install Wavefront<small>Open in its own window</small></span></button>
           </div>
         </div>
       </div>
