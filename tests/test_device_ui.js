@@ -1074,7 +1074,8 @@ function homeTransport(editDisplays = false) {
     if (url.endsWith('/spaces')) return json({
       displays: window.missingTree ? [lamp, half] : [lamp, half, tree], spaces, revision: 'spaces', display_revision: 'display',
       preview_effects: ['Wave', '3D: Spin', '3D: Rings', 'Stream: Rainbow', '3D: Double Helix', '3D: Snow',
-        '3D: Collider', '3D: Starfall', '3D: Kaleidoscope'],
+        '3D: Collider', '3D: Starfall', '3D: Kaleidoscope',
+        'Stream: Eave Lanterns', 'Stream: Gable Cascade', 'Stream: Peppermint', 'Stream: Velvet Sky'],
       music_effects: ['Bass Pulse', 'Album Pulse', '3D Candy Spin'],
       palettes: {Default: [], Aurora: [[12, 34, 56], [78, 90, 123]]}, max_custom_colors: 15,
       fixed_color_effects: ['3D: Snow'], stream_presets: [{id: 'preset:123', name: 'My effect'}],
@@ -1323,10 +1324,15 @@ async function exerciseHome() {
     await wait(() => !el('stop').hidden && !el('stop').disabled);
     expect(writes[0].body.effect === '3D: Spin' && writes[0].body.revision === 'display', 'start effect');
     el('allEffects').click();
-    expect(document.querySelectorAll('.effect-option').length === 10, 'complete library');
+    expect(document.querySelectorAll('.effect-option').length === 14, 'complete library');
     const treeCovers = ['Collider', 'Starfall', 'Kaleidoscope'].map(name =>
       document.querySelector('.effect-option[value="3D: ' + name + '"] canvas').toDataURL());
     expect(new Set(treeCovers).size === 3, 'tree effects need distinct covers');
+    el('findEffect').value = 'roofline';
+    el('findEffect').dispatchEvent(new Event('input'));
+    const roofs = [...document.querySelectorAll('.effect-option')];
+    expect(roofs.length === 4 && new Set(roofs.map(item => item.querySelector('canvas').toDataURL())).size === 4,
+      'roofline search should find four distinct covers');
     el('findEffect').value = 'helix';
     el('findEffect').dispatchEvent(new Event('input'));
     expect(document.querySelectorAll('.effect-option').length === 1, 'effect search');
@@ -2170,6 +2176,11 @@ function exerciseControlEdits(initial, replacement, catalog) {
       await wait();
       check(!get('studio').hidden && !get('previewState').textContent, 'private stage unavailable');
       get('browse').click();
+      get('collections').querySelector('[value="Stream: Gable Cascade"]').click();
+      await wait();
+      check(get('copyName').textContent === 'Gable Cascade' && !get('rate').hidden &&
+        !get('palette').hidden && !writes.length, 'roofline draft missing adjustments or sent a command');
+      get('browse').click();
       get('findEffect').value = 'sync';
       get('findEffect').dispatchEvent(new Event('input'));
       get('collections').querySelector('[value="Stream: Sync Beat"]').click();
@@ -2212,7 +2223,8 @@ test('Control sends a guarded brightness edit and Undo, dropping a drag interrup
   const assets = path.resolve(__dirname, '../apps/server/src/server/static');
   const initial = snapshot(wave);
   for (const row of initial.live_displays) row.brightness = 75;
-  const catalog = {display_revision: 'd1', revision: 'v1', preview_effects: [wave.effect, '3D: Rings', 'Stream: Sync Beat'],
+  const catalog = {display_revision: 'd1', revision: 'v1',
+    preview_effects: [wave.effect, '3D: Rings', 'Stream: Sync Beat', 'Stream: Gable Cascade'],
     preview_fps: 1, wave_effect: wave.effect, displays: [{id: tree, device_ids: strands, complete: true}],
     spaces: [], palettes: {Default: []}};
   const data = [initial, snapshot(null, music), catalog].map(v => JSON.stringify(v)).join(',');

@@ -21,6 +21,7 @@ else:
 
 
 TREE_EFFECTS = ("3D: Collider", "3D: Starfall", "3D: Kaleidoscope")
+ROOFLINE_EFFECTS = ("Stream: Eave Lanterns", "Stream: Gable Cascade", "Stream: Peppermint", "Stream: Velvet Sky")
 
 
 class TestRendering(unittest.TestCase):
@@ -186,9 +187,41 @@ class TestRendering(unittest.TestCase):
                 # The four-second preview loops at default speed.
                 self.assertEqual(first, frame)
 
-    def test_tree_effects_keep_phase_during_live_speed_and_palette_edits(self):
+    def test_roofline_effects_loop_on_short_and_long_strips(self):
+        for count in (20, 40, 60, 250):
+            points = [(2 * i / (count - 1) - 1, 0, 0.5) for i in range(count)]
+            for name in ROOFLINE_EFFECTS:
+                with self.subTest(effect=name, count=count):
+                    live = STREAM_EFFECTS[name](points, lambda: 50, lambda: [])
+                    preview = STREAM_EFFECTS[name](points, lambda: 50, lambda: [])
+                    first = previous = live(0)
+                    for tick in range(1, 121):
+                        frame = live(tick / 30)
+                        self.assertNotEqual(previous, frame)
+                        if tick % 2 == 0:
+                            self.assertEqual(frame, preview(tick / 30))
+                        previous = frame
+                    self.assertEqual(first, frame)
+
+    def test_gable_cascade_splits_at_center_or_at_each_mapped_peak(self):
+        points = [(i / 20, 0, 0.5) for i in range(21)]
+        render = STREAM_EFFECTS["Stream: Gable Cascade"](points, lambda: 50, lambda: [])
+
+        def brightest(t):
+            levels = [sum(rgb) for rgb in render(t)]
+            return [i for i, level in enumerate(levels) if level == max(levels)]
+
+        self.assertEqual(brightest(0), [10])
+        self.assertEqual(brightest(1.4), [5, 15])
+        self.assertEqual(brightest(2.8), [0, 20])
+        # Two unequal gables, one with a flat top, and a noisy level section.
+        heights = [0, 0, .1, .2, .3, .2, .1, 0, 0, .01, 0, 0, .1, .2, .2, .1, 0, 0, 0, 0, 0]
+        points[:] = [(i / 20, 0, z) for i, z in enumerate(heights)]
+        self.assertEqual(brightest(4), [4, 13, 14])
+
+    def test_timed_effects_keep_phase_during_live_speed_and_palette_edits(self):
         points = generate_cone_spiral(37)
-        for name in TREE_EFFECTS:
+        for name in (*TREE_EFFECTS, *ROOFLINE_EFFECTS):
             with self.subTest(effect=name):
                 speed, colors = 50, []
                 build = STREAM_EFFECTS[name]

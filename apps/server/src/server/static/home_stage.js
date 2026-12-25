@@ -1,5 +1,48 @@
 'use strict';
 
+// The same set supplies the Roofline search group and its color swatches.
+const rooflineCovers = {
+  'Stream: Eave Lanterns': ['#954219', '#fe932e', '#fff4bb'],
+  'Stream: Gable Cascade': ['#11358a', '#159cf9', '#bbffff'],
+  'Stream: Peppermint': ['#811331', '#ff1737', '#ffdfb4'],
+  'Stream: Velvet Sky': ['#382079', '#9159ff', '#2dfbc7'],
+};
+
+function paintRoofline(ctx, effect, mid, light, small) {
+  const roof = [[12, 144], [55, 144], [150, 58], [245, 144], [288, 144]];
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (const [x, y] of roof) ctx.lineTo(x, y);
+  ctx.strokeStyle = mid + '88';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  // Follow the two pitches, then turn the corners onto the level eaves.
+  for (let i = -12; i <= 12; i++) {
+    const d = Math.abs(i);
+    const x = 150 + 11 * i, y = Math.min(144, 58 + 10 * d);
+    let color = mid, radius = 4;
+    if (effect === 'Stream: Eave Lanterns') {
+      if (d % 3 === 0) { color = light; radius = 8; }
+    } else if (effect === 'Stream: Gable Cascade') {
+      if (d === 6 || d === 2) { color = light; radius = d + 2; }
+      else radius = d < 6 ? 5 : 2;
+    } else if (effect === 'Stream: Peppermint') {
+      color = Math.floor((i + 13) / 3) % 2 ? light : mid;
+      radius = 6;
+    } else {
+      color = Math.sin(i * .56) > 0 ? light : mid;
+      if (i === -5 || i === 8) { color = '#ffffff'; radius = 6; }
+    }
+    ctx.shadowBlur = small ? 4 : 20;
+    ctx.shadowColor = ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  if (!small) sprinkle(ctx, 0, 0, 300, 240, 140);
+}
+
 // Artwork for the effect picker. The stage below always uses the engine's samples.
 function paintCover(canvas, effect, small = false) {
   const ctx = canvas.getContext('2d');
@@ -25,13 +68,14 @@ function paintCover(canvas, effect, small = false) {
   ];
   const family = /Snow|Storm|Ripples|Plane|Comet/.test(effect) ? 0 :
     /Fire|Campfire|Candy|Barber/.test(effect) ? 1 : /Matrix|Aurora|Radar|Orbit/.test(effect) ? 3 : 2;
-  const [base, mid, light] = palettes[effect] || tones[family];
+  const [base, mid, light] = rooflineCovers[effect] || palettes[effect] || tones[family];
   const wash = ctx.createRadialGradient(175, 98, 8, 150, 120, 200);
   wash.addColorStop(0, base + 'a6');
   wash.addColorStop(1, '#111127');
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, 300, 240);
   ctx.globalCompositeOperation = 'lighter';
+  if (Object.hasOwn(rooflineCovers, effect)) return paintRoofline(ctx, effect, mid, light, small);
   ctx.translate(150, 108);
   ctx.rotate(-0.32);
   ctx.lineCap = 'round';

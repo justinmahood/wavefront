@@ -190,7 +190,9 @@ function createEffectLibrary(select, preview) {
       groups = mode === 'music' ? [['Music', catalog.music_effects]] : [
         ['Designer', (catalog.stream_presets || []).map(p => p.id)],
         ['Spatial', names.filter(name => !name.startsWith('Stream:'))],
-        ['Along the strand', names.filter(name => name.startsWith('Stream:') && name !== 'Stream: Sync Beat')],
+        ['Roofline', names.filter(name => Object.hasOwn(rooflineCovers, name))],
+        ['Along the strand', names.filter(name => name.startsWith('Stream:') &&
+          name !== 'Stream: Sync Beat' && !Object.hasOwn(rooflineCovers, name))],
         ['Timing test', names.filter(name => name === 'Stream: Sync Beat')],
       ];
     },

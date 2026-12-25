@@ -236,7 +236,8 @@
     const cover = get('cover');
     cover.hidden = v.mixed || v.title === 'Off' || v.title === 'External frames';
     if (!cover.hidden && cover.dataset.effect !== v.title) {
-      paintCover(cover, v.members[0]?.source?.effect_id?.startsWith('3D: ') ? '3D: ' + v.title : v.title);
+      const prefix = v.members[0]?.source?.effect_id?.match(/^(3D: |Stream: )/)?.[0] || '';
+      paintCover(cover, prefix + v.title);
       cover.dataset.effect = v.title;
     }
     ownership(v);
