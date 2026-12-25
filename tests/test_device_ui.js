@@ -2096,18 +2096,23 @@ function exerciseCurrent(initial, empty) {
       const setReachable = reachable => socket.emit({type: 'live_display_update',
         display: {...member, name: 'Pendant', reachable}});
       const listing = id => get(id).querySelector('[data-target="display:tree"] small').textContent;
+      const playing = listing('sidebar');
+      check(playing === 'Playing · Bass Pulse');
       setReachable(false);
-      check(listing('sidebar') === 'Playing · 1 output unconfirmed');
+      check(listing('sidebar') === playing);
+      check(!get('sidebar').querySelector('[data-target="display:tree"] .amber'));
       check(get('effect').textContent === 'Bass Pulse');
       check(get('source').textContent === 'Playing · Music Assistant in Holiday lights');
-      check(get('settings').querySelector('dd.warning').textContent === 'Pendant');
-      check(get('members').children[1].textContent.includes('Unconfirmed'));
+      check(!get('settings').querySelector('.warning'));
+      check(get('members').children[1].textContent.includes('Pendant'));
+      check(get('members').children[1].textContent.includes('Status unavailable'));
       check(!get('inspector').textContent.includes('Offline'));
       get('choose').click();
-      check(listing('choices') === listing('sidebar'));
+      check(listing('choices') === playing);
       const other = initial.live_displays[0];
       socket.emit({type: 'live_display_update', display: {...other, reachable: false}});
-      check(listing('choices') === 'Playing · 2 outputs unconfirmed');
+      check(listing('choices') === playing);
+      check(!get('settings').querySelector('.warning'));
       socket.emit({type: 'live_display_update', display: other});
       socket.emit({type: 'live_display_update', display: {...member, name: 'Pendant', reachable: false,
         control: {...member.control, health: 'degraded', failed_members: [member.local_id]}}});
@@ -2115,10 +2120,11 @@ function exerciseCurrent(initial, empty) {
       check(!get('source').textContent.includes('Playing'));
       check(get('settings').querySelector('dd.warning').textContent === 'Pendant');
       setReachable(false);
-      check(listing('choices') === 'Playing · 1 output unconfirmed');
+      check(listing('choices') === playing && !get('settings').querySelector('.warning'));
+      check(get('members').children[1].textContent.includes('Status unavailable'));
       setReachable(true);
-      check(!get('settings').querySelector('.warning') && !listing('choices').includes('unconfirmed'));
-      check(listing('sidebar').includes('Bass Pulse'));
+      check(!get('members').textContent.includes('Status unavailable'));
+      check(listing('choices') === playing);
       get('close').click();
       get('owners').querySelector('button').click();
       check(get('choose').textContent === 'Holiday lights');

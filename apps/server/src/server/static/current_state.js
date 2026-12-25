@@ -106,7 +106,7 @@ function createCurrentState() {
     const playing = connected && !mixed && !actual && !!first && members.every(m => m.streaming) &&
       (!playback || playback.state === 'playing');
     const offline = silent.length === members.length && !members.some(m => m.streaming);
-    for (const m of silent) m.problem ||= offline ? 'Offline' : 'Unconfirmed';
+    for (const m of silent) m.problem ||= offline ? 'Offline' : 'Status unavailable';
     let problem = '', warning = [];
     if (actual) problem = 'Earlier layout';
     else if (!first || members.some(m => !m.row)) problem = 'Missing output';
@@ -115,13 +115,15 @@ function createCurrentState() {
       warning = failed;
     } else if (members.some(m => m.row.state_pending)) problem = 'Updating';
     else if (offline) problem = 'Offline';
-    else if (silent.length) {
+    else if (!playing && silent.length) {
       problem = silent.length + (silent.length === 1 ? ' output' : ' outputs') + ' unconfirmed';
       warning = silent;
     }
     const warningNames = warning.map(m => m.row.name || m.id);
     const actions = [];
-    if (connected && !syncing && !mixed && !problem && owner === id && record?.owner_target_id === id) {
+    // A healthy playback label does not grant permission to change a silent output.
+    if (connected && !syncing && !mixed && !problem && !silent.length &&
+        owner === id && record?.owner_target_id === id) {
       if (takeControlRequest(record, id) && (!session || record.control_session_id === session)) {
         actions.push('take_control');
       } else if (record.mode === 'direct' && record.guard && (!session || session === record.playback_id)) {

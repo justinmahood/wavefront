@@ -63,16 +63,20 @@ test('partial reachability follows individual status replies independently of pl
   assert.equal(display.playing, true);
   assert.equal(display.title, 'Bass Pulse');
   assert.equal(display.driver, 'Music Assistant');
-  assert.equal(display.problem, '1 output unconfirmed');
-  assert.equal(display.warningNames.join(), 'Lower lights');
-  assert.equal(state.describe(space).problem, '2 outputs unconfirmed');
-  assert.equal(state.describe(space).actions.length, 0);
-  assert.equal(state.describe(b.id).playing, true);
-  assert.equal(state.describe(b.id).problem, '1 output unconfirmed');
+  for (const id of [tree, space, b.id]) {
+    const view = state.describe(id);
+    assert.equal(view.playing, true);
+    assert.equal(view.problem, '');
+    assert.equal(view.warningNames.length, 0);
+    assert.equal(view.actions.length, 0);
+  }
+  assert.equal(display.members[0].problem, '');
+  assert.equal(display.members[1].problem, 'Status unavailable');
+  assert.equal(display.members[1].row.reachable, false);
   state.receive({type: 'live_display_update', display: {...b, reachable: true}});
   assert.equal(state.describe(tree).problem, '');
-  assert.equal(state.describe(tree).warningNames.length, 0);
-  assert.equal(state.describe(space).warningNames.join(), 'lamp');
+  assert.equal(state.describe(tree).members[1].problem, '');
+  assert.equal(state.describe(space).members[2].problem, 'Status unavailable');
   state.disconnect();
   assert.equal(state.describe(space).playing, false);
   assert.equal(state.describe(lamp.id).problem, '1 output unconfirmed');
@@ -87,6 +91,7 @@ test('partial status never hides waiting, missing, pending or failed outputs', (
     b.reachable = true;
     state.receive(data);
     assert.equal(state.describe(tree).playing, playing);
+    assert.equal(state.describe(tree).problem, playing ? '' : '1 output unconfirmed');
     assert.equal(state.describe(tree).actions.length, 0);
     const change = fields => state.receive({type: 'live_display_update', display: {...b, ...fields}});
     change({state_pending: true});
@@ -95,7 +100,7 @@ test('partial status never hides waiting, missing, pending or failed outputs', (
     assert.equal(state.describe(tree).problem, 'Delivery error');
     change({reachable: false});
     assert.equal(state.describe(tree).playing, playing);
-    assert.equal(state.describe(tree).problem, playing ? '2 outputs unconfirmed' : 'Offline');
+    assert.equal(state.describe(tree).problem, playing ? '' : 'Offline');
     state.receive({...data, live_displays: data.live_displays.filter(row => row !== b)});
     assert.equal(state.describe(tree).problem, 'Missing output');
   }
@@ -117,7 +122,8 @@ test('a real delivery error identifies just the failed output, even with a share
     assert.equal(state.describe('device:lower').playing, false);
     state.receive({type: 'live_display_update', display: {...data.live_displays[1],
       control: {...degraded, health: 'healthy', failed_members: []}}});
-    assert.equal(state.describe(tree).problem, '1 output unconfirmed');
+    assert.equal(state.describe(tree).problem, '');
+    assert.equal(state.describe(tree).members[1].problem, 'Status unavailable');
     assert.equal(state.describe(tree).playing, true);
   }
 });
@@ -130,6 +136,7 @@ test('configured FPS, a stale controller, and a waiting session cannot establish
   state.receive(data);
   state.reconcile(null, {sessions: [{session_id: wave.playback_id, target_id: tree, state: 'waiting'}]});
   assert.equal(state.describe(tree).playing, false);
+  assert.equal(state.describe(tree).problem, '2 outputs unconfirmed');
   state.receive({...data, live_displays: [{...a, control: {...wave, playback_id: 'other'}}, b, ...data.live_displays.slice(2)]});
   assert.equal(state.describe(tree).playing, false);
   state.receive({type: 'live_display_update', display: {...a, source: {kind: 'direct'}, mode: 'scene',

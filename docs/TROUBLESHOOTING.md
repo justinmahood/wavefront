@@ -13,9 +13,9 @@ Start with one strand, one engine and a solid color. Use the Web UI before addin
 - If the UI opens but live updates fail, check that a reverse proxy forwards WebSocket upgrades for `/ws`, `/ws/designer` and `/ws/mapper`. Keep direct access on a trusted network.
 - If TCP 80 is already in use, share the API port with `wled_port: 0` or `--wled-port 0`. To disable Virtual WLED entirely, use `wled_enabled: false` or `--no-wled`.
 
-## A display is playing with an unconfirmed output
+## A display is playing but some controls are unavailable
 
-**Playing · 1 output unconfirmed** means Wavefront is streaming but cannot verify the current state of one device. Open **Control** to see its name. The lights may still be responding normally. The warning clears when Wavefront receives a valid status update.
+**Playing** means Wavefront is running the effect without a reported frame write error. A device can keep showing the effect while its status is unavailable. In **Control**, look under **Output details** for **Status unavailable** next to the device name. Controls that depend on a fresh reply remain disabled until the device responds.
 
 **Delivery error** means Wavefront encountered an error writing frames. Control names the affected outputs. A successful write clears that error. If all devices are unreachable and there is no active stream, the display shows **Offline**.
 

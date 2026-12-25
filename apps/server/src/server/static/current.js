@@ -101,9 +101,9 @@
       if (more) section.open = ids.includes(selected);
       for (const id of ids) {
         const v = state.describe(id);
-        const summary = v.playing && v.warningNames.length ? 'Playing' : v.title;
-        const entry = row(v.name, joined(summary, v.problem ||
-          (v.owner?.startsWith('space:') && v.owner !== id ? 'Space' : v.driver)), '', id, 'target');
+        const source = v.owner?.startsWith('space:') && v.owner !== id ? 'Space' : v.driver;
+        const summary = v.playing ? joined('Playing', v.title) : joined(v.title, v.problem || source);
+        const entry = row(v.name, summary, '', id, 'target');
         if (id === selected) entry.setAttribute('aria-current', 'true');
         entry.lastChild.className = 'dot ' + tone(v);
         section.append(entry);
@@ -229,7 +229,7 @@
     const count = v.target.count ?? v.members.reduce((n, m) => n + (m.row?.capabilities?.pixel_count || 0), 0);
     get('scope').textContent = joined(numberOf(v.members.length, 'output'), count && numberOf(count, 'light'));
     const owner = v.owner && v.owner !== selected && state.describe(v.owner);
-    const activity = v.playing && (v.problem || !v.driver) ? joined('Playing', v.driver) : v.driver;
+    const activity = v.playing ? joined('Playing', v.driver) : v.driver;
     const source = owner ? (activity || 'Controlled') + ' in ' + owner.name :
       v.mixed ? 'See individual outputs' : activity || (v.title === 'Off' ? 'No active effect' :
         ['color', 'white'].includes(v.members[0]?.row?.mode) ? 'Steady' : '');
