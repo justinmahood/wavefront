@@ -1,3 +1,3 @@
-## 0.4.0b14
+## 0.4.0b15
 
-[Release notes](https://github.com/justinmahood/wavefront/releases/tag/v0.4.0b14)
+[Release notes](https://github.com/justinmahood/wavefront/releases/tag/v0.4.0b15)
