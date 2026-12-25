@@ -86,6 +86,19 @@ Search for **Double Helix** in **Control → Effects** and select it to have the
 
 When you stop a Wavefront animation, the engine tries to restore each light’s previous setting. If you dim during playback, the new level stays with the light. On an assembly with a saved solid color or white temperature, **Recall saved color and brightness** applies it to the whole display. If settings fail to save, choose **Retry save** to try again without repeating the light command.
 
+### Light a roofline
+
+Select your strip in **Control**, then open **Library** and search for **Roofline**. Try the **Default** palette at **50%** speed for a full cycle in the four-second preview. Choose **Use on** to start the lights.
+
+| Effect | What to watch for |
+| --- | --- |
+| **Eave Lanterns** | Pools of warm light stay evenly spaced along the eaves. Each lantern slowly brightens and dims in turn. |
+| **Gable Cascade** | An icy blue wave splits at each mapped peak and runs down both sides. A smaller wave follows. Without a clear peak, the waves start at the middle of the strip. |
+| **Peppermint** | Broad red and cream bands with a thin red stripe slide along the trim. |
+| **Velvet Sky** | Teal and violet fade into each other behind scattered silver glints. |
+
+All four work on an unmapped [H6176](#connect-an-h6176-outdoor-strip) with one, two or three rolls. For multiple or off-center peaks, [map the strip](MAPPING.md#choose-the-camera-geometry) so Gable Cascade can follow the roof. The other three follow the order of the lights, including around corners.
+
 ### Try the tree effects
 
 Choose a [virtual tree](#add-a-virtual-tree) or [mapped tree](MAPPING.md#map-a-tree), then open **Library**. Tap the magnifying glass and look under **Spatial**. Start with the **Default** palette and **50%** speed to see a full cycle in the four-second preview.

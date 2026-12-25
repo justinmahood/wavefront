@@ -1163,6 +1163,109 @@ def _kaleidoscope(points: list[Point3D], t: float, palette: Sequence[RGB]) -> li
     return out
 
 
+def _eave_lanterns(points: list[Point3D], t: float, palette: Sequence[RGB]) -> list[RGB]:
+    """Fixed pools of candlelight with a slow swell passing from lantern to lantern."""
+    colors = palette or ((255, 139, 37), (255, 182, 76))
+    # Anchor both ends and keep each pool several zones wide on a short strip.
+    spans = max(1, min(14, round(len(points) / 5)))
+    phase = math.tau * (t % 4) / 4
+    out = []
+    for i in range(len(points)):
+        x = spans * i / max(1, len(points) - 1)
+        lamp = round(x)
+        glow = math.cos(math.pi * x) ** 2
+        swell = 0.5 + 0.5 * math.cos(phase - 1.2 * lamp)
+        flicker = 0.035 * math.sin(5 * phase + 7 * lamp) + 0.025 * math.sin(9 * phase - 2 * lamp)
+        light = glow * (0.38 + 0.40 * swell + flicker)
+        out.append(_lights(colors[0], 0.16, colors[lamp % len(colors)], light, 0.19 * glow ** 3 * swell))
+    return out
+
+
+def _gable_distances(points: list[Point3D]) -> list[int]:
+    """Count zones to the nearest crest, ignoring small bumps in a camera scan."""
+    heights = [z for _, _, z in points]
+    prominence = max(0.04, 0.18 * (max(heights) - min(heights)))
+    distances = [len(points)] * len(points)
+    low = heights[0]
+    climbing = False
+    for i, z in enumerate(heights):
+        if not climbing:
+            low = min(low, z)
+            if z - low >= prominence:
+                climbing = True
+                high, first, last = z, i, i
+        elif z > high:
+            high, first, last = z, i, i
+        elif z == high:
+            last = i
+        elif high - z >= prominence:
+            # Require a descent on the far side. Split a flat ridge at its center.
+            distances[(first + last) // 2] = distances[(first + last + 1) // 2] = 0
+            low, climbing = z, False
+
+    if 0 not in distances:
+        distances[(len(points) - 1) // 2] = distances[len(points) // 2] = 0
+    # Two passes keep long eaves and multiple gables linear in the pixel count.
+    for i in range(1, len(points)):
+        distances[i] = min(distances[i], distances[i - 1] + 1)
+    for i in range(len(points) - 2, -1, -1):
+        distances[i] = min(distances[i], distances[i + 1] + 1)
+    return distances
+
+
+def _gable_cascade(points: list[Point3D], t: float, palette: Sequence[RGB]) -> list[RGB]:
+    """Icy crests split downhill, followed by a smaller echo over blue eaves."""
+    if not points:
+        return []
+    colors = palette or ((16, 62, 205), (42, 209, 255))
+    distances = _gable_distances(points)
+    step = 2.8 / max(5, max(distances))
+    # Broaden the crest on short slopes so it overlaps the next zone.
+    width = max(0.18, 0.85 * step)
+    out = []
+    for distance in distances:
+        age = (t - distance * step + 1.5) % 4 - 1.5
+        head = math.exp(-(age / width) ** 2)
+        tail = math.exp(-5 * (age - 0.26) ** 2)
+        echo = math.exp(-((age - 0.83) / width) ** 2)
+        out.append(_lights(colors[0], 0.25 + 0.46 * tail, colors[-1], 0.84 * head + 0.38 * echo,
+                           0.6 * head * head + 0.12 * echo))
+    return out
+
+
+def _peppermint(points: list[Point3D], t: float, palette: Sequence[RGB]) -> list[RGB]:
+    """Wide candy stripes and a fine pinstripe, with soft edges between zones."""
+    colors = palette or ((255, 4, 9), (255, 217, 156))
+    repeats = max(1, min(10, round(len(points) / 12)))
+    out = []
+    for i in range(len(points)):
+        x = (repeats * i / len(points) - t / 4) % 1
+        # A narrow accent on the cream side of each broad red ribbon.
+        red = max(0.22 - abs(x - 0.29), 0.055 - abs(x - 0.71))
+        mix = min(1.0, max(0.0, 0.5 + 8 * red))
+        mix = mix * mix * (3 - 2 * mix)
+        satin = 0.73 + 0.23 * math.sin(math.tau * x) ** 2
+        out.append(_lights(colors[0], mix * satin, colors[-1], (1 - mix) * satin, 0))
+    return out
+
+
+def _velvet_sky(points: list[Point3D], t: float, palette: Sequence[RGB]) -> list[RGB]:
+    """Overlapping curtains of teal and violet with scattered, slow silver glints."""
+    colors = palette or ((0, 231, 173), (0, 121, 224), (119, 43, 237), (12, 36, 149))
+    phase = math.tau * (t % 4) / 4
+    out = []
+    for i in range(len(points)):
+        x = i / max(1, len(points) - 1)
+        drift = 0.11 * math.sin(phase + 4 * x)
+        color = lerp_palette(colors, 1.4 * x + drift)
+        curtain = 0.5 + 0.5 * math.cos(11 * x - phase + 0.65 * math.sin(phase + 9 * x))
+        # A fixed phase per zone keeps glints in place when frames are skipped.
+        star = (0.5 + 0.5 * math.cos(phase + i * 2.4)) ** 18
+        glint = star * (0.5 + 0.5 * math.sin(17 * i + 1)) ** 3
+        out.append(_lights(color, 0.24 + 0.63 * curtain ** 2, colors[0], 0.18 * glint, 0.58 * glint))
+    return out
+
+
 def _eff_2d_fire(points: list[Point3D], get_speed, _get_pal) -> EffectRenderer:
     n = len(points)
     # As with the particle effects, start each preview and live run from the same seed.
@@ -1317,4 +1420,8 @@ STREAM_EFFECTS: dict[str, EffectBuilder] = {
     "3D: Collider": _timed_effect(_collider),
     "3D: Starfall": _timed_effect(_starfall),
     "3D: Kaleidoscope": _timed_effect(_kaleidoscope),
+    "Stream: Eave Lanterns": _timed_effect(_eave_lanterns),
+    "Stream: Gable Cascade": _timed_effect(_gable_cascade),
+    "Stream: Peppermint": _timed_effect(_peppermint),
+    "Stream: Velvet Sky": _timed_effect(_velvet_sky),
 }
