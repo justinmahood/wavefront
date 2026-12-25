@@ -1,8 +1,8 @@
 ARG BUILD_FROM=python:3.12-alpine
 FROM ${BUILD_FROM}
 
-ARG WAVEFRONT_REF=24a778b2a94a250016d32308447aec6c314b69b2
-ARG WAVEFRONT_TAG=v0.4.0b17
+ARG WAVEFRONT_REF=c71ca735e1bd57ccca069b336d26bb2a9668a46e
+ARG WAVEFRONT_TAG=v0.4.0b18
 WORKDIR /opt/wavefront
 
 RUN apk add --no-cache python3 py3-pip py3-cryptography \
