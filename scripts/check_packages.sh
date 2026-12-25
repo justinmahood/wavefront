@@ -316,7 +316,8 @@ assert "aiohttp" not in sys.modules
 assets = files("wavefront.server").joinpath("static")
 assert STATIC_DIR == assets.resolve()
 source = Path("bundle/apps/server/src/server/static")
-asset_names = {p.name for p in source.iterdir() if p.suffix in {".html", ".css", ".js", ".svg", ".png"}}
+asset_names = {p.name for p in source.iterdir() if p.suffix in {".html", ".css", ".js", ".svg", ".png", ".webmanifest"}}
+assert {"manifest.webmanifest", "pwa.js", "sw.js", "icon-192.png", "icon-512.png"} <= asset_names
 assert {"index.html", "icon.png", "styles.css", "light_commands.js", "driver_setup.js", "position_editor.js", "displays.js", "music_targets.js", "playback.js", "spaces.js", "app.js", "mapper_live.js"} <= asset_names
 installed_names = {p.name for p in assets.iterdir()}
 assert installed_names == asset_names, sorted(installed_names ^ asset_names)

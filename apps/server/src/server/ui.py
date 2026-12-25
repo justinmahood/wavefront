@@ -64,6 +64,14 @@ async def handle_next(req: web.Request) -> web.Response:
     return await _serve_asset("current.html", "text/html")
 
 
+async def handle_manifest(_req: web.Request) -> web.Response:
+    return await _serve_asset("manifest.webmanifest", "application/manifest+json")
+
+
+async def handle_service_worker(_req: web.Request) -> web.Response:
+    return await _serve_asset("sw.js", "application/javascript")
+
+
 async def handle_static(req: web.Request) -> web.Response:
     filename = req.match_info["filename"]
     if "/" in filename or "\\" in filename or ".." in filename or "\x00" in filename:
@@ -74,6 +82,15 @@ async def handle_static(req: web.Request) -> web.Response:
     return await _serve_asset(filename, ctype)
 
 
+def attach_assets(app: web.Application) -> None:
+    # The worker's directory sets its default scope, including any proxy prefix.
+    app.add_routes([
+        web.get("/manifest.webmanifest", handle_manifest),
+        web.get("/sw.js", handle_service_worker),
+        web.get("/static/{filename}", handle_static),
+    ])
+
+
 def attach_ui(app: web.Application) -> None:
     """Register the browser assets without opening listeners or starting an engine."""
     app.add_routes([
@@ -81,5 +98,5 @@ def attach_ui(app: web.Application) -> None:
         web.get("/home", handle_home),
         web.get("/advanced", handle_advanced),
         web.get("/next", handle_next),
-        web.get("/static/{filename}", handle_static),
     ])
+    attach_assets(app)

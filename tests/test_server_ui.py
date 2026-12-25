@@ -1,9 +1,11 @@
 """The browser UI can be hosted without starting an engine or any bridges."""
 
 from pathlib import Path
+import struct
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.parse import urljoin
 
 from aiohttp import web
 from aiohttp.test_utils import AioHTTPTestCase
@@ -16,6 +18,38 @@ class TestServerUI(AioHTTPTestCase):
         app = web.Application()
         attach_ui(app)
         return app
+
+    async def test_installable_pages_share_a_prefix_relative_manifest_and_worker(self):
+        for route in ("/", "/home", "/advanced", "/next", "/next?tool=designer"):
+            with self.subTest(route=route):
+                html = await (await self.client.get(route)).text()
+                self.assertIn('rel="manifest" href="./manifest.webmanifest"', html)
+                self.assertIn('rel="apple-touch-icon"', html)
+                self.assertIn('src="./static/pwa.js"', html)
+
+        for path, mime in (("/manifest.webmanifest", "application/manifest+json"),
+                           ("/sw.js", "application/javascript"), ("/static/pwa.js", "application/javascript")):
+            response = await self.client.get(path)
+            self.assertEqual(response.content_type, mime)
+            self.assertEqual(response.headers["Cache-Control"], "no-cache")
+            self.assertEqual(await response.read(), (STATIC_DIR / Path(path).name).read_bytes())
+
+        manifest = await (await self.client.get("/manifest.webmanifest")).json()
+        self.assertEqual(manifest["name"], "Wavefront")
+        self.assertEqual(manifest["display"], "standalone")
+        base = "/lights/wavefront/"
+        for key in ("start_url", "scope"):
+            self.assertEqual(urljoin(base + "manifest.webmanifest", manifest[key]), base)
+        icons = {icon["sizes"]: icon for icon in manifest["icons"]}
+        for size in (192, 512):
+            icon = icons[f"{size}x{size}"]
+            path = urljoin(base + "manifest.webmanifest", icon["src"])
+            self.assertTrue(path.startswith(base))
+            response = await self.client.get("/" + path.removeprefix(base))
+            self.assertEqual(response.content_type, "image/png")
+            data = await response.read()
+            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack_from(">II", data, 16), (size, size))
 
     async def test_packaged_files_and_ingress_relative_urls(self):
         from wavefront.engine import server as legacy

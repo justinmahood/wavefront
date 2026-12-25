@@ -5,9 +5,9 @@ import asyncio
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, WSMsgType, web
 
 if __name__ == "__main__":
-    from ui import handle_next, handle_static
+    from ui import attach_assets, handle_next
 else:
-    from wavefront.server.ui import handle_next, handle_static
+    from wavefront.server.ui import attach_assets, handle_next
 
 
 async def check_connection(client, origin):
@@ -103,7 +103,7 @@ def create_panel(origin="http://homeassistant:8099", supervisor="172.30.32.2", *
 
     app.router.add_get("/", handle_next)
     app.router.add_get("/next", handle_next)
-    app.router.add_get("/static/{filename}", handle_static)
+    attach_assets(app)
     for path in ("/ws", "/ws/designer", "/ws/mapper"):
         app.router.add_get(path, stream)
     app.router.add_route("*", "/api/{path:.*}", api)

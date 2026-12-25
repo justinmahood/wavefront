@@ -6,6 +6,15 @@ Open Wavefront through [Home Assistant](HOME_ASSISTANT.md) or the [standalone se
 
 [Connect lights](#connect-an-h6870) · [Play effects](#control-a-display) · [Save a look](#save-a-look) · [Build a display](#build-a-display) · [Mapping](MAPPING.md) · [Arrange a space](#arrange-a-space) · [Music](#sync-a-display-or-space-to-music) · [External senders](#connect-an-external-sender)
 
+## Install Wavefront as an app
+
+Open Wavefront directly in a browser tab outside the Home Assistant sidebar. On the server computer, use [localhost](http://localhost:8099/). On a phone or another computer, use a [trusted HTTPS address](STANDALONE.md#connect-from-another-host) with WebSocket support. A plain HTTP address on your LAN won't meet the [browser install requirements](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
+
+- **Chrome or Edge** — Choose **Install Wavefront** in **Maps & devices** when available. In the earlier Home client, look under **Setup**. You can also use the browser's install menu.
+- **Safari on iPhone or iPad** — Choose **Share → Add to Home Screen**, enable [Open as Web App](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/ios) if shown, then tap **Add**.
+
+The app opens the server's default Control page in its own window. Keep the server running to control lights. If the app opens offline, reconnect and choose **Try again**. Wavefront never queues offline commands.
+
 ## Find your way around
 
 Wavefront opens **Control**. Tap the name at the top or use the desktop list to choose a display or Space. Look under **Other displays & devices** for individual members. Changing the selection or switching tabs leaves playback alone.
