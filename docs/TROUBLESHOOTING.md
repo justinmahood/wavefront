@@ -15,9 +15,15 @@ Start with one strand, one engine and a solid color. Use the Web UI before addin
 
 ## A display is playing but some controls are unavailable
 
-**Playing** means Wavefront is running the effect without a reported frame write error. A device can keep showing the effect while its status is unavailable. In **Control**, look under **Output details** for **Status unavailable** next to the device name. You can still change the effect, speed or palette on the display or Space running your animation. Power, brightness, solid color, Stop and takeover still require device status. If a Space owns the animation, open that Space to edit it.
+**Playing** means Wavefront is running the effect without a reported frame write error. A device can keep showing the effect while its status is unavailable. In **Control**, look under **Output details** for **Status unavailable** next to the device name. You can still change the effect, speed or palette on a healthy animation. Use **Stop** on the display or Space running the animation even if all its devices are silent. Power, brightness, solid color, takeover and starting a new effect still require device status.
 
 **Delivery error** means Wavefront encountered an error writing frames. Control names the affected outputs. A successful write clears that error. If all devices are unreachable and there is no active stream, the display shows **Offline**.
+
+## The lights stay white after a controller restarts
+
+An H6870 controller can leave streaming mode when it loses power. If it reports that it is on with streaming disabled, Wavefront briefly pauses frames to that strand and enables streaming again at the current brightness. The animation keeps running on the other strands.
+
+A missed reply alone never triggers a restart. If the lights stay stuck, choose **Stop** on the display or Space in **Control**. Wait for the devices to respond, then select the effect again.
 
 ## A strand is missing or unavailable
 

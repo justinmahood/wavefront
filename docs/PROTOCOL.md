@@ -24,6 +24,7 @@ Enable **LAN Control** once in the Govee Home app (**Device Settings -> LAN Cont
 | `brightness` | `{"msg":{"cmd":"brightness","data":{"value":50}}}` | Sets controller brightness (1–100), including during `razer` streaming. |
 | `colorwc` | `{"msg":{"cmd":"colorwc","data":{"color":{"r":0,"g":0,"b":0},"colorTemInKelvin":2700}}}` | Sets solid RGB when `colorTemInKelvin == 0`, or drives the dedicated RGBWIC white diode mix when `colorTemInKelvin > 0` (`2000-9000K`). |
 | `devStatus` | `{"msg":{"cmd":"devStatus","data":{}}}` | Requests current power, brightness, RGB, and Kelvin status (replied on UDP `4002`). |
+| `status` | `{"msg":{"cmd":"status","data":{}}}` | Requests stream mode. The H6870 reply includes power, brightness and a Base64 `pt` packet. |
 
 ## 2. Real-Time Per-LED Streaming (`razer` over UDP `4003`)
 
@@ -42,6 +43,8 @@ A `razer` payload starts with `0xBB` and ends with the XOR of the preceding byte
 | Arm streaming | `BB 00 01 B1 01 0A` | Enters `razer` streaming mode and blanks the strand. |
 | Disarm streaming | `BB 00 01 B1 00 0B` | Exits `razer` mode before switching back to `colorwc` or `ptReal`. |
 | Pixel frame (`B0`) | `BB <len_hi> <len_lo> B0 <mode> <count> (R G B)*count <xor>` | `len = 2 + 3 * count` (16-bit big-endian byte count after `B0`, excluding `<xor>`). |
+
+The controller reports stream mode in a `status` reply. The decoded `pt` packet is `BB 00 01 B2 00 08` for disabled or `BB 00 01 B2 01 09` for enabled. Only an explicit disabled reply with `onOff: 1` can trigger H6870 stream recovery. A timeout, a malformed packet or a `devStatus` reply leaves the stream alone.
 
 ### Datagram size and pixel mapping
 

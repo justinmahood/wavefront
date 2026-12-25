@@ -211,6 +211,84 @@ class TestH6870Driver(unittest.TestCase):
             call.lan.set_color(1, 2, 3, kelvin=0),
         ])
 
+    def test_power_cycle_rearms_once_on_next_frame_at_current_brightness(self):
+        self.driver.ensure_stream(49)
+        self.client.ip = "192.0.2.1"
+        self.client.get_stream_status.return_value = {"onOff": 1, "brightness": 49, "streaming": False}
+        self.clock.monotonic.return_value = 15
+        self.trace.reset_mock()
+        self.assertEqual(self.driver.read_status(), {"on": True, "brightness": 49})
+        self.assertEqual(self.trace.mock_calls, [call.lan.get_stream_status(timeout=1.2)])
+        self.trace.reset_mock()
+        self.driver.ensure_stream(60)
+        self.driver.ensure_stream(60)
+        self.assertEqual(self.trace.mock_calls, [
+            call.sleep(.25), call.lan.set_power(True), call.sleep(.03),
+            call.lan.set_brightness(60), call.sleep(.03), call.lan.razer_arm(True), call.sleep(.05),
+        ])
+        # Immediate command probes cannot keep interrupting a recovered stream.
+        self.client.get_status.return_value = {"onOff": 1}
+        self.driver.read_status()
+        self.driver.ensure_stream(60)
+        self.client.get_stream_status.assert_not_called()
+        self.client.razer_arm.assert_called_once_with(True)
+
+    def test_ambiguous_status_and_power_off_never_rearm(self):
+        self.driver.ensure_stream(49)
+        self.client.get_status.return_value = None
+        self.client.reset_mock()
+        for raw in (None, {"onOff": 1}, {"onOff": 1, "streaming": True}, {"onOff": 1, "streaming": 0},
+                    {"onOff": 0, "streaming": False}, {"onOff": 1, "brightness": 101, "streaming": False}):
+            with self.subTest(status=raw):
+                self.clock.monotonic.return_value += 15
+                self.client.get_stream_status.return_value = raw
+                if raw is None or raw.get("brightness") == 101:
+                    with self.assertRaises(ValueError):
+                        self.driver.read_status()
+                else:
+                    self.driver.read_status()
+                self.driver.ensure_stream(49)
+        self.client.set_power.assert_not_called()
+        self.client.set_brightness.assert_not_called()
+        self.client.razer_arm.assert_not_called()
+
+    def test_expired_or_rebound_stream_observation_cannot_trigger_setup(self):
+        self.driver.ensure_stream(49)
+        self.client.get_stream_status.return_value = {"onOff": 1, "streaming": False}
+        self.client.reset_mock()
+        self.clock.monotonic.return_value = 15
+        self.driver.read_status()
+        self.clock.monotonic.return_value = 30
+        self.driver.ensure_stream(49)
+        self.driver.read_status()
+        self.driver.update_address("192.0.2.9")
+        self.driver.ensure_stream(49)
+        self.client.razer_arm.assert_not_called()
+
+    def test_stop_and_new_stream_do_not_wait_for_or_inherit_old_stream_probe(self):
+        entered, release = threading.Event(), threading.Event()
+
+        def delayed(**kwargs):
+            entered.set()
+            release.wait(3)
+            return {"onOff": 1, "streaming": False}
+
+        self.driver.ensure_stream(49)
+        self.clock.monotonic.return_value = 15
+        self.client.get_stream_status.side_effect = delayed
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            read = pool.submit(self.driver.read_status)
+            try:
+                self.assertTrue(entered.wait(2))
+                self.driver.stop_stream()
+                self.driver.ensure_stream(80)
+                self.assertFalse(read.done())
+            finally:
+                release.set()
+            read.result(timeout=2)
+        self.driver.ensure_stream(80)
+        self.assertEqual(self.client.razer_arm.call_args_list, [call(True), call(False), call(True)])
+
     def test_direct_power_off_invalidates_stream(self):
         self.driver.ensure_stream(80)
         self.driver.set_power(False)

@@ -29,12 +29,11 @@ function currentControl(state, id, catalog) {
       owner.members.every(m => devices.includes(m.row?.local_id));
     const stable = (run.phase === 'playing' || run.phase === 'waiting') &&
       !owner?.members.some(m => m.row?.state_pending);
-    const bound = matches && stable && (session ?
-      session.device_ids.length === devices.length && session.device_ids.every(k => devices.includes(k)) &&
-        session.state === run.phase && session.effect === run.effect :
+    const stoppable = matches && stable && (session ?
+      !!session.session_id && session.device_ids.length === devices.length &&
+        session.device_ids.every(k => devices.includes(k)) && session.state === run.phase && session.effect === run.effect :
       !!run.guard && run.actions?.includes('stop') && owner.target.control?.guard === run.guard);
-    const stoppable = bound && !owner.members.some(m => !m.row || m.row.reachable === false);
-    return {run, owner, session, bound, stoppable};
+    return {run, owner, session, stoppable};
   });
   const own = claims.length === 1 && claims[0].run.owner_target_id === id && exact(claims[0].run)
     ? claims[0] : null;
@@ -55,17 +54,20 @@ function currentControl(state, id, catalog) {
   const currentLayout = !!layout && !busy && !unknown && !view.actual && !target.state_pending;
   const available = currentLayout && !members.some(m => m.row.reachable === false);
   const free = available && !visitors.length && !claims.length;
-  const stop = available && !visitors.length && own?.stoppable;
+  // Stop releases this run even when its controllers no longer reply.
+  // Takeover also starts a replacement and needs every affected output.
+  const stop = currentLayout && !visitors.length && own?.stoppable;
   const takeover = available && !visitors.length && !own && claims.length > 0 &&
     (claims.length === 1 || claims.every(c => c.run.guard && c.run.actions?.includes('stop'))) &&
-    claims.every(c => c.stoppable && c.run.owner_target_id && c.run.owner_target_id !== id);
+    claims.every(c => c.stoppable && c.run.owner_target_id && c.run.owner_target_id !== id &&
+      c.owner.members.every(m => m.row && m.row.reachable !== false));
   const session = own?.session;
   const run = own?.run;
   // Changing an existing renderer uses its session ID or direct guard. It
   // needs no hardware observation and cannot start a replacement session.
   const streaming = view.playing && view.owner === id && run?.health !== 'degraded' &&
     members.every(m => m.row.control?.mode === 'direct' && m.row.control.playback_id === run?.playback_id);
-  const editable = currentLayout && !visitors.length && own?.bound && run.phase === 'playing' &&
+  const editable = stop && run.phase === 'playing' &&
     !view.problem && (available || streaming) && (session ?
     !session.audio_source && session.audio_requirement !== 'required' :
     run.actions.includes('edit') && target.control?.actions.includes('edit'));
@@ -94,7 +96,7 @@ function currentControl(state, id, catalog) {
     members.map(m => [m.owner, m.session, m.source?.kind, m.title, m.row?.brightness, m.row?.on, m.row?.rgb,
       m.row?.kelvin, editable && m.streaming ? '' : m.problem])]);
   return {view, catalog, claims, session, run, effect, style, metric, brightness, free, stop, takeover,
-    take: available && take, editable, canWrite: free || stop && !view.problem && run.phase === 'playing',
+    take: available && take, editable, canWrite: free || available && stop && !view.problem && run.phase === 'playing',
     available, visitors,
     scope, identity, signature, tuning, tuningSignature, ready: state.ready};
 }

@@ -1,5 +1,6 @@
 """H6870 output and managed driver. Requires the control library."""
 
+import logging
 import time
 from typing import Any
 
@@ -9,6 +10,12 @@ from .devices import DeviceCapabilities
 from .protocol import LED_COUNT, GoveeLanClient, build_scene_frames, map_250_to_243
 from .rendering import Frame, RGB, check_frame_size
 
+
+_LOGGER = logging.getLogger(__name__)
+
+# Normal polling is every 15 s. Command bursts must not cause rapid re-arms.
+_STREAM_CHECK_INTERVAL = 10.0
+_STREAM_RECOVERY_WINDOW = 2.0
 
 H6870_CAPABILITIES = DeviceCapabilities(
     pixel_count=LED_COUNT,
@@ -50,6 +57,32 @@ class H6870Output:
 class H6870Driver(GoveeLanDriver, H6870Output):
     """Own a LAN client and the controller's stream mode for one strand."""
 
+    def __init__(self, client: GoveeLanClient, *, reverse: bool = False) -> None:
+        super().__init__(client, reverse=reverse)
+        self._next_stream_check = float("inf")
+        self._lost_stream: tuple[int, float] | None = None
+
+    def read_status(self) -> dict[str, Any]:
+        # The controller can reboot while UDP frame writes keep succeeding.
+        # Older clients only support devStatus, which cannot establish stream loss.
+        probe = getattr(self.client, "get_stream_status", None)
+        with self._power_lock:
+            seq = self._power_seq
+            now = time.monotonic()
+            check = self._armed and callable(probe) and now >= self._next_stream_check
+            if check:
+                self._next_stream_check = now + _STREAM_CHECK_INTERVAL
+        if check:
+            raw = probe(timeout=1.2)
+            if isinstance(raw, dict):
+                reported = self._record_status(raw, seq)
+                with self._power_lock:
+                    if self._armed and seq == self._power_seq:
+                        lost = reported["on"] and raw.get("streaming") is False
+                        self._lost_stream = (seq, time.monotonic() + _STREAM_RECOVERY_WINDOW) if lost else None
+                return reported
+        return super().read_status()
+
     def play_scene(self, scene: dict[str, Any], *, speed: int, colors: list[RGB]) -> None:
         customizable = scene.get("customizable")
         frames = build_scene_frames(
@@ -61,21 +94,36 @@ class H6870Driver(GoveeLanDriver, H6870Output):
         self.client.send_pt_real(frames)
 
     def ensure_stream(self, brightness: int, *, force: bool = False) -> None:
-        if self._armed and not force:
-            return
-        self._armed = False
+        # Status reads race Stop, power and address changes. Only a current
+        # frame writer can retry setup, once per fresh stream-off reply.
+        with self._power_lock:
+            lost, self._lost_stream = self._lost_stream, None
+            recover = (self._armed and lost is not None and lost[0] == self._power_seq
+                       and self._observed_on is True and time.monotonic() <= lost[1])
+            if self._armed and not force and not recover:
+                return
+            self._armed = False
+        if recover:
+            _LOGGER.info("Controller at %s reported streaming off, re-enabling stream", self.client.ip)
+            # Give the controller a break from full-size frames before setup.
+            time.sleep(0.25)
         self.set_power(True)
         time.sleep(0.03)
         self.client.set_brightness(brightness)
         time.sleep(0.03)
         self.client.razer_arm(True)
-        self._armed = True
+        with self._power_lock:
+            self._armed = True
+            self._next_stream_check = time.monotonic() + _STREAM_CHECK_INTERVAL
         time.sleep(0.05)
 
     def stop_stream(self) -> None:
         if self._armed:
             self.client.razer_arm(False)
-            self._armed = False
+            with self._power_lock:
+                self._armed = False
+                self._lost_stream = None
+                self._next_stream_check = float("inf")
             time.sleep(0.05)
 
     def prepare_calibration(self, brightness: int) -> None:

@@ -1,11 +1,13 @@
 """Persistent identity and status observations for a local strand."""
 
+import asyncio
 import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import call, patch
+from unittest.mock import Mock, call, patch
 
+from wavefront.engine import EngineConfig, EngineRuntime
 from wavefront.engine.inventory import read_inventory
 from wavefront.devices import DeviceCapabilities
 from wavefront.engine.device_manager import DeviceManager
@@ -15,6 +17,23 @@ from wavefront.protocol.lan import GoveeDevice
 
 
 class TestStatusQuery(unittest.TestCase):
+    def test_stream_status_requires_a_valid_b2_flag_from_the_target(self):
+        target = ("192.0.2.7", 4003)
+        with patch.object(lan.socket, "socket") as make, lan.GoveeLanClient(target[0]) as client:
+            listener = make.return_value
+            # Real status reply shape, with a stale devStatus and a different sender first.
+            reply = b'{"msg":{"cmd":"status","data":{"onOff":1,"brightness":49,"pt":"uwABsgAI"}}}'
+            listener.recvfrom.side_effect = [
+                (reply, ("192.0.2.8", 4003)), (reply.replace(b"status", b"devStatus"), target),
+                (reply, target), (reply.replace(b"uwABsgAI", b"uwABsgEJ"), target),
+                (reply.replace(b"uwABsgAI", b"uwABsgAJ"), target),
+            ]
+            self.assertEqual(client.get_stream_status(), {
+                "onOff": 1, "brightness": 49, "pt": "uwABsgAI", "streaming": False,
+            })
+            self.assertIs(client.get_stream_status()["streaming"], True)
+            self.assertIsNone(client.get_stream_status())
+
     def test_unrelated_packets_do_not_restart_the_reply_timeout(self):
         target = ("192.0.2.7", 4003)
         reply = b'{"msg":{"cmd":"devStatus","data":{"onOff":1}}}'
@@ -29,6 +48,48 @@ class TestStatusQuery(unittest.TestCase):
             ]
             self.assertEqual(client.get_status(timeout=1), {"onOff": 1})
             self.assertEqual(listener.settimeout.call_args_list, [call(1), call(.5), call(.25)])
+
+
+class TestStreamRecovery(unittest.IsolatedAsyncioTestCase):
+    async def test_rebooted_strand_rejoins_running_display_without_restarting_its_peer(self):
+        devices = [dict(ip="192.0.2.1", device_id="upper"), dict(ip="192.0.2.2", device_id="lower")]
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        config = EngineConfig(data_dir=directory, auto_discover=False, devices=devices)
+        clients = [Mock(spec=lan.GoveeLanClient, ip=d["ip"]) for d in devices]
+        upper, lower = clients
+        for client in clients:
+            client.get_status.return_value = {"onOff": 1, "brightness": 49}
+            client.get_stream_status.return_value = {"onOff": 1, "brightness": 49, "streaming": True}
+        with (patch("wavefront.engine.builtin_drivers.GoveeLanClient", side_effect=clients),
+              patch("wavefront._h6870_output.time") as clock):
+            clock.monotonic.return_value = 0
+            async with EngineRuntime(config) as engine, asyncio.timeout(5):
+                tree = await engine.assemble_display(name="Tree", member_ids=["upper", "lower"])
+                revision = (await engine.display_catalog())["revision"]
+                session = await engine.start_display(tree.display_id, revision=revision, effect="Wave · 1 m/s",
+                                                     speed_mps=1, style={"palette": "Christmas Classic"})
+                while min((await engine.playback_status())["frames"].values(), default=0) < 2:
+                    await asyncio.sleep(.01)
+                before = await engine.playback_status()
+                upper.get_stream_status.return_value = {"onOff": 1, "brightness": 100, "streaming": False}
+                clock.monotonic.return_value = 15
+                for dev in engine.manager.ordered_devices():
+                    await asyncio.to_thread(dev.poll_status_once)
+                while upper.razer_arm.call_count < 2:
+                    await asyncio.sleep(.01)
+                resumed = upper.razer_colors.call_count
+                while (after := await engine.playback_status())["frames"]["upper"] <= resumed or (
+                        after["frames"]["lower"] <= before["frames"]["lower"]):
+                    await asyncio.sleep(.01)
+                self.assertEqual(after["session_id"], session["session_id"])
+                self.assertEqual(after["style"], before["style"])
+                self.assertEqual(after["delivery_errors"], {"upper": 0, "lower": 0})
+                self.assertEqual(upper.razer_arm.call_args_list, [call(True), call(True)])
+                upper.set_brightness.assert_called_with(49)
+                lower.razer_arm.assert_called_once_with(True)
+                await engine.stop_playback(session["session_id"])
+                for client in clients:
+                    client.razer_arm.assert_called_with(False)
 
 
 class TestStrandHealth(unittest.TestCase):

@@ -238,7 +238,12 @@ class GoveeLanClient:
             return self._query("devStatus", timeout)
 
     def get_razer_status(self, timeout: float = 0.3) -> bool | None:
-        """Read the H6176 B2 flag. A stale devStatus cannot confirm disarm."""
+        """Read the B2 flag. A stale devStatus cannot confirm disarm."""
+        status = self.get_stream_status(timeout)
+        return status["streaming"] if status is not None else None
+
+    def get_stream_status(self, timeout: float = 0.3) -> dict | None:
+        """Read power and stream mode from the same validated status reply."""
         with _port_lock:
             data = self._query("status", timeout)
         if not isinstance(data, dict) or not isinstance(data.get("pt"), str):
@@ -248,9 +253,9 @@ class GoveeLanClient:
         except ValueError:
             return None
         if packet == bytes.fromhex("bb0001b20008"):
-            return False
+            return {**data, "streaming": False}
         if packet == bytes.fromhex("bb0001b20109"):
-            return True
+            return {**data, "streaming": True}
         return None
 
     def _query(self, command: str, timeout: float) -> dict | None:
