@@ -2098,6 +2098,40 @@ function exerciseCurrent(initial, empty) {
       check(get('choose').textContent === 'MEGATREE');
       check(get('effect').textContent === 'Bass Pulse');
       check(get('owners').textContent.includes('lamp'));
+      const member = initial.live_displays[1];
+      const setReachable = reachable => socket.emit({type: 'live_display_update',
+        display: {...member, name: 'Pendant', reachable}});
+      const listing = id => get(id).querySelector('[data-target="display:tree"] small').textContent;
+      const playing = listing('sidebar');
+      check(playing === 'Playing · Bass Pulse');
+      setReachable(false);
+      check(listing('sidebar') === playing);
+      check(!get('sidebar').querySelector('[data-target="display:tree"] .amber'));
+      check(get('effect').textContent === 'Bass Pulse');
+      check(get('source').textContent === 'Playing · Music Assistant in Holiday lights');
+      check(!get('settings').querySelector('.warning'));
+      check(get('members').children[1].textContent.includes('Pendant'));
+      check(get('members').children[1].textContent.includes('Status unavailable'));
+      check(!get('inspector').textContent.includes('Offline'));
+      get('choose').click();
+      check(listing('choices') === playing);
+      const other = initial.live_displays[0];
+      socket.emit({type: 'live_display_update', display: {...other, reachable: false}});
+      check(listing('choices') === playing);
+      check(!get('settings').querySelector('.warning'));
+      socket.emit({type: 'live_display_update', display: other});
+      socket.emit({type: 'live_display_update', display: {...member, name: 'Pendant', reachable: false,
+        control: {...member.control, health: 'degraded', failed_members: [member.local_id]}}});
+      check(listing('choices').includes('Delivery error'));
+      check(!get('source').textContent.includes('Playing'));
+      check(get('settings').querySelector('dd.warning').textContent === 'Pendant');
+      setReachable(false);
+      check(listing('choices') === playing && !get('settings').querySelector('.warning'));
+      check(get('members').children[1].textContent.includes('Status unavailable'));
+      setReachable(true);
+      check(!get('members').textContent.includes('Status unavailable'));
+      check(listing('choices') === playing);
+      get('close').click();
       get('owners').querySelector('button').click();
       check(get('choose').textContent === 'Holiday lights');
       check(get('members').children.length === 3);
@@ -2127,7 +2161,8 @@ function exerciseCurrent(initial, empty) {
 test('Control follows the owner and returns to the same display without writes', browser, async t => {
   const {snapshot, music} = require('./current_fixture');
   const assets = path.resolve(__dirname, '../apps/server/src/server/static');
-  const initial = snapshot(null, music);
+  const initial = snapshot(null, {...music, phase: 'playing'});
+  for (const row of initial.live_displays) row.reachable = true;
   const empty = {type: 'snapshot', light_targets: {primary: ['device:lamp'], spaces: []},
     live_displays: [snapshot().live_displays[2]]};
   const script = '(' + exerciseCurrent + ')(' + JSON.stringify(initial) + ',' + JSON.stringify(empty) + ')';

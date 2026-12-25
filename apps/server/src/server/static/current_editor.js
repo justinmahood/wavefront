@@ -411,7 +411,8 @@ function createCurrentEditor(state, get, element, refresh, navigate, redraw) {
     }
     take.textContent = playback.take ? 'Take control' : view.space ? 'Take over Space' : 'Take over display';
     const hint = get('access');
-    hint.textContent = (tabs.musicSelected || copying) ? '' :
+    hint.textContent = (tabs.musicSelected || copying || view.warningNames.length) ? '' :
+      view.playing && view.members.some(m => m.row?.reachable === false) ? 'Some controls are unavailable. See Output details.' :
       view.target.fixed && !view.target.complete ? 'This layout uses part of a device. Review unselected lights in Playback & inputs.' :
       c.takeover ? view.space ? 'Individual displays are playing. Edit them above or start one effect across this Space.' :
       'This display is part of another effect. Open its owner above to edit it together.' :

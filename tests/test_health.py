@@ -4,13 +4,31 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from wavefront.engine.inventory import read_inventory
 from wavefront.devices import DeviceCapabilities
 from wavefront.engine.device_manager import DeviceManager
 from wavefront.outputs import H6870Output
+from wavefront.protocol import lan
 from wavefront.protocol.lan import GoveeDevice
+
+
+class TestStatusQuery(unittest.TestCase):
+    def test_unrelated_packets_do_not_restart_the_reply_timeout(self):
+        target = ("192.0.2.7", 4003)
+        reply = b'{"msg":{"cmd":"devStatus","data":{"onOff":1}}}'
+        with (patch.object(lan.socket, "socket") as make, patch.object(lan, "time") as clock,
+              lan.GoveeLanClient(target[0]) as client):
+            clock.monotonic.side_effect = [10, 10, 10.5, 10.75]
+            listener = make.return_value
+            listener.recvfrom.side_effect = [
+                (reply, ("192.0.2.8", 4003)),
+                (b'{"msg":{"cmd":"scan"}}', target),
+                (reply, target),
+            ]
+            self.assertEqual(client.get_status(timeout=1), {"onOff": 1})
+            self.assertEqual(listener.settimeout.call_args_list, [call(1), call(.5), call(.25)])
 
 
 class TestStrandHealth(unittest.TestCase):

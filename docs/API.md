@@ -237,7 +237,8 @@ Read `control` from the live row, a WebSocket snapshot or the corresponding row 
 
 - Use `control.owner_target_id` to find the controlling display. Only that target offers the actions in `control.actions`. An alias can show the owner without offering Stop.
 - When `edit` or `stop` is available, capture `control.guard` with the user's action. Send it back unchanged, for example `{"if_control":"<guard>","speed":72}` or `{"if_control":"<guard>","stop_effect":true}`. A stale guard or a conflicting target returns HTTP 409. Refresh and let the user decide how to proceed. Retrying with the new guard can end a different animation.
-- Immediate commands without a guard operate on the current state. The old `if_source` field is rejected. Use `control.health` and `control.failed_members` to show delivery problems. A native scene is stoppable only after a successful upload in this engine lifetime.
+- Immediate commands without a guard operate on the current state. The old `if_source` field is rejected. A native scene is stoppable only after a successful upload in this engine lifetime.
+- Use `control.health` and `control.failed_members` to show current delivery problems. For direct streams and named music destinations, the list contains the affected device IDs across the whole run, even on a single device row. A successful retry clears that device from the list while `delivery_errors` retains the count.
 
 The `active_runs` list in `GET /api/info`, `GET /api/devices` and WebSocket snapshots includes each registered direct run once. For a display session whose layout has been deleted, use its `owner_target_id` and `guard` from this list. Space and temporary selections remain addressable through the playback API.
 

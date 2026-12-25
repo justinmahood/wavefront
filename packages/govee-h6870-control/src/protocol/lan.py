@@ -262,10 +262,11 @@ class GoveeLanClient:
             pass
         try:
             listen_sock.bind(("", LISTEN_PORT))
-            listen_sock.settimeout(timeout)
             self.send_raw({"msg": {"cmd": command, "data": {}}})
             deadline = time.monotonic() + timeout
-            while time.monotonic() < deadline:
+            while (remaining := deadline - time.monotonic()) > 0:
+                # Unrelated packets on the shared reply port consume the same budget.
+                listen_sock.settimeout(remaining)
                 try:
                     data, addr = listen_sock.recvfrom(4096)
                 except socket.timeout:

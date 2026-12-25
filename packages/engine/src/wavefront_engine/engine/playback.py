@@ -158,10 +158,12 @@ class _Session(FrameSession):
     def control_view(self, exact: bool) -> dict:
         # Called from device snapshots. Do not acquire a worker lock here.
         allowed = exact and self._state in ("starting", "playing")
+        failed = [o.device.id for o in self._outputs if o.failed]
         return {"mode": "external", "controller": self.source.kind, "execution": "wavefront",
                 "owner_target_id": self.source.target_id, "control_session_id": self.source.session_id,
                 "device_ids": [o.device.id for o in self._outputs],
                 "effect": self.playback.settings.effect, "phase": self._state,
+                "failed_members": failed, "health": "degraded" if failed else "healthy",
                 "guard": self.control_guard if allowed else None,
                 "actions": ["take_control"] if allowed else []}
 
